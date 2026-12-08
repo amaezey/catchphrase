@@ -77,6 +77,16 @@ body {
 }
 .workspace-actions { gap: 0 .65rem; margin-inline-start: auto; }
 .workspace-actions button, #choose-files { display: inline-flex; align-items: center; gap: .45rem; }
+.source-repository {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.75rem;
+  padding-inline: .4rem;
+  font-size: .9375rem;
+  text-underline-offset: .2em;
+}
+.source-repository .button-icon { width: .875rem; height: .875rem; }
 .button-icon, .drop-feedback svg {
   fill: none;
   stroke: currentColor;
@@ -158,16 +168,6 @@ body {
   font-size: .875rem;
 }
 .file-help-content p + p { margin-top: .15rem; }
-.page .privacy-notice {
-  margin-top: .55rem;
-  color: var(--pico-muted-color);
-  font-size: .875rem;
-}
-.privacy-notice strong {
-  margin-inline-end: .35rem;
-  color: var(--pico-color);
-  font-weight: var(--app-medium);
-}
 .drop-feedback {
   display: none;
   position: fixed;
@@ -480,10 +480,25 @@ body {
   border: 0;
   border-block-start: 1px solid var(--pico-muted-border-color);
 }
+.page .method-intro {
+  max-width: 65ch;
+  margin: .4rem 0 .75rem;
+  color: var(--pico-color);
+}
 .page .app-footer {
-  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .55rem 1.25rem;
+  margin-top: 1.5rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+  color: var(--pico-muted-color);
   font-size: .875rem;
 }
+.app-footer .privacy-notice { margin: 0; }
+.privacy-notice strong { margin-inline-end: .35rem; color: var(--pico-color); }
 .app-footer a { color: var(--pico-muted-color); }
 
 .report-tools {

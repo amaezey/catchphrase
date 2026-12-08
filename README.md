@@ -1,6 +1,6 @@
 # Catchphrase
 
-Find repeated wording and related passages in text and chat exports.
+Catchphrase finds words, phrases and ideas you repeat in AI chats. A script separates your messages from agent replies and searches what you said.
 
 Open [Catchphrase](https://billiemaekennedy.com/catchphrase) in your browser.
 
@@ -9,6 +9,12 @@ Open [Catchphrase](https://billiemaekennedy.com/catchphrase) in your browser.
 The website processes files and pasted text in your browser. Your files and text stay on your device.
 
 The first search downloads about 90 MB of model weights.
+
+## How it works
+
+1. The script checks the file structure and speaker fields to identify supported transcript formats. By default, it searches only user messages and skips agent replies. It searches plain files and pasted text in full.
+2. A word or phrase needs at least two separate occurrences across the inputs. The script can match different English word endings and some spelling variants.
+3. MiniLM converts each passage into a vector. The script uses cosine similarity to compare passages and groups them when every pair reaches 0.70.
 
 ## Run on your computer
 
@@ -24,7 +30,7 @@ uv run --locked --script recurring_text.py --app
 
 ## Upload a transcript
 
-The app reads the record structure and shows the detected format. The file row also shows counts for kept and skipped messages. The app reads every record in each accepted file. The format and author checks use record fields and content types.
+Each file row shows the detected format and the counts of kept and skipped messages. Use the format picker to change how the script reads a file.
 
 | Source | File to choose |
 |---|---|

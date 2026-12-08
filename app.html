@@ -26,14 +26,17 @@
           <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"></path></svg>
           Start over
         </button>
+        <a class="source-repository" href="https://github.com/amaezey/catchphrase" target="_blank" rel="noopener noreferrer" aria-label="Catchphrase source on GitHub">
+          GitHub
+          <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 5h6v6m0-6-9 9m7-1v6H5V7h6"></path></svg>
+        </a>
       </div>
     </header>
 
     <form class="analyzer" id="analyzer" aria-labelledby="sources-heading">
       <header class="panel-heading">
         <h1 id="sources-heading" tabindex="-1">Transcript analyst</h1>
-        <p class="form-intro">Upload or paste transcripts to find repeated phrases, words and concepts.</p>
-        <p class="privacy-notice"><strong>Privacy</strong> Files and pasted text stay on your device.</p>
+        <p class="form-intro">Add AI transcripts or paste text to find phrases, words and ideas you repeat.</p>
       </header>
 
       <div class="upload-row">
@@ -141,12 +144,13 @@
     </section>
 
     <details class="report-method" id="method-help">
-      <summary id="method-heading">How matching works</summary>
+      <summary id="method-heading">How it works</summary>
       <div class="method-body">
+        <p class="method-intro">A script pulls out what you said in AI chats and looks for repeated phrases, words and ideas in your messages.</p>
         <table class="method-table" aria-labelledby="method-heading">
           <colgroup><col class="method-label-column"><col></colgroup>
           <tbody>
-            <tr><th scope="row">Transcript import</th><td>File structure identifies the export format. Speaker fields identify the user messages. Plain and pasted text are included in full.</td></tr>
+            <tr><th scope="row">Transcript import</th><td>The script uses file structure and speaker fields to search only user messages in supported transcripts. It searches plain files and pasted text in full.</td></tr>
             <tr><th scope="row">Repeated wording</th><td id="method-wording">Separate occurrences anywhere in the included text.</td></tr>
             <tr><th scope="row">Phrase boundaries</th><td>Consecutive words can match, such as ‘paper trail’. A match stops at a line break or sentence ending.</td></tr>
             <tr><th scope="row">Word variants</th><td>English word endings can match, such as ‘review’ and ‘reviewing’. A spelling match needs a shared word immediately before or after both forms.</td></tr>
@@ -170,8 +174,9 @@
         </details>
       </div>
     </details>
-    <footer class="app-footer" hidden>
-      <a href="./licenses/THIRD-PARTY.txt">Third-party notices</a>
+    <footer class="app-footer">
+      <p class="privacy-notice"><strong>Privacy</strong> Files and pasted text stay on your device.</p>
+      <a class="legal-notice" href="./licenses/THIRD-PARTY.txt" hidden>Third-party notices</a>
     </footer>
   </main>
 
