@@ -93,20 +93,28 @@ class ReportHandler(BaseHTTPRequestHandler):
     def send_event(self, value):
         data = json.dumps(value, ensure_ascii=False).encode("utf-8")
         try:
-            self.wfile.write(data)
-            self.wfile.write(b"\n")
+            self.wfile.write(data + b"\n")
         except ConnectionError as error:
             raise ReportStreamClosed from error
 
     def send_stage(self, stage):
         self.send_event({"stage": stage})
 
+    def send_embedding_progress(self, completed, total):
+        self.send_event(
+            {"stage": "embedding", "progress": {"completed": completed, "total": total}}
+        )
+
     def send_report(self, sources):
         stream = self.headers.get("Accept") == PROGRESS_TYPE
         options = self.server.analysis_options
         if stream:
             self.send_headers(HTTPStatus.OK, f"{PROGRESS_TYPE}; charset=utf-8")
-            options = {**options, "progress": self.send_stage}
+            options = {
+                **options,
+                "progress": self.send_stage,
+                "embedding_progress": self.send_embedding_progress,
+            }
         try:
             report = build_report(sources, **options)
         except (TypeError, ValueError) as error:

@@ -1,8 +1,9 @@
 """Score recurring passages and preserve their positions in the input text."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from time import monotonic
 from typing import TypedDict
 
 import numpy as np
@@ -80,6 +81,7 @@ def embed_passages(
     model_cache: Path | None,
     local_files_only: bool,
     model_path: Path | None = None,
+    progress: Callable[[int, int], None] | None = None,
 ) -> NDArray[np.float32]:
     """Embed passages locally, optionally using an exact model snapshot."""
     if not passages:
@@ -92,9 +94,21 @@ def embed_passages(
         local_files_only=local_files_only,
         specific_model_path=str(model_path) if model_path is not None else None,
     )
-    return np.asarray(
-        list(embedder.embed(passage["text"] for passage in passages)), dtype=np.float32
-    )
+    vectors = embedder.embed(passage["text"] for passage in passages)
+    if progress is None:
+        return np.asarray(list(vectors), dtype=np.float32)
+
+    total = len(passages)
+    progress(0, total)
+    embeddings = []
+    next_update = monotonic() + 1
+    for completed, vector in enumerate(vectors, 1):
+        embeddings.append(vector)
+        now = monotonic()
+        if completed == total or now >= next_update:
+            progress(completed, total)
+            next_update = now + 1
+    return np.asarray(embeddings, dtype=np.float32)
 
 
 def source_range(passage: Passage) -> tuple[int | None, int, int]:

@@ -36,7 +36,7 @@
     <form class="analyzer" id="analyzer" aria-labelledby="sources-heading">
       <header class="panel-heading">
         <h1 id="sources-heading" tabindex="-1">Transcript analyst</h1>
-        <p class="form-intro">Add AI transcripts or paste text to find phrases, words and ideas you repeat.</p>
+        <p class="form-intro">Add AI transcripts or paste text to find phrases, words and ideas you repeat. Stays on your device.</p>
       </header>
 
       <div class="upload-row">
@@ -45,12 +45,12 @@
           <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"></path></svg>
           Choose files
         </button>
-        <div class="file-help-group">
-          <button class="file-help-button" id="file-help-toggle" type="button" aria-expanded="false" aria-controls="file-help-content">Supported files</button>
-          <div class="file-help-content" id="file-help-content" hidden>
-            <p>Text, Markdown, JSON, JSONL, NDJSON, ZIP and ZST</p>
-            <p>Up to 16 MiB per run</p>
-          </div>
+        <button class="file-help-button" id="file-help-toggle" type="button" aria-label="Supported files" aria-expanded="false" aria-controls="file-help-content">
+          <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5m0-8h.01"></path></svg>
+        </button>
+        <div class="file-help-content" id="file-help-content" hidden>
+          <p>Text, Markdown, JSON, JSONL, NDJSON, ZIP and ZST</p>
+          <p>Up to 16 MiB per run</p>
         </div>
       </div>
 
@@ -67,7 +67,7 @@
           <ul class="file-list" id="file-list" role="list" aria-labelledby="file-attention-heading"></ul>
         </section>
         <details class="included-files" id="included-files" open hidden>
-          <summary>
+          <summary id="included-files-toggle">
             <span id="show-included-files"></span>
             <span id="hide-included-files"></span>
           </summary>
@@ -81,10 +81,15 @@
       </div>
 
       <div class="submit-row">
-        <button class="primary" id="analyze" type="submit" aria-describedby="selection" disabled>Find repeats</button>
-        <button class="text-button" id="sample" type="button">Try an example</button>
+        <button class="primary" id="analyze" type="submit" aria-describedby="selection" disabled>Find catchphrases</button>
+        <button class="outline secondary" id="sample" type="button">Try an example</button>
+        <button class="outline secondary" id="cancel-analysis" type="button" hidden>Cancel</button>
       </div>
       <p class="status" id="status" role="status"></p>
+      <div class="analysis-progress" id="analysis-progress" hidden>
+        <progress id="passage-progress" value="0" max="1" aria-label="Passages processed"></progress>
+        <span id="passage-progress-count" aria-hidden="true"></span>
+      </div>
       <p class="error" id="error" role="alert"></p>
     </form>
 
@@ -103,7 +108,7 @@
             <h2 id="run-analysis-heading">Run results</h2>
             <dl class="run-stats">
               <div><dt>Words searched</dt><dd id="run-input-word-count"></dd></div>
-              <div><dt>Repeated phrases</dt><dd id="run-phrase-count"></dd></div>
+              <div><dt>Catchphrases</dt><dd id="run-phrase-count"></dd></div>
               <div><dt>Repeated words</dt><dd id="run-word-count"></dd></div>
               <div><dt>Similar passage groups</dt><dd id="run-idea-count"></dd></div>
             </dl>
@@ -126,7 +131,7 @@
       <div class="report-tools">
         <fieldset class="report-views">
           <legend class="visually-hidden">Result type</legend>
-          <label><input type="radio" name="view" value="phrases" checked><span id="phrases-label">Phrases</span></label>
+          <label><input type="radio" name="view" value="phrases" checked><span id="phrases-label">Catchphrases</span></label>
           <label><input type="radio" name="view" value="words"><span id="words-label">Words</span></label>
           <label><input type="radio" name="view" value="ideas"><span id="ideas-label">Similar passages</span></label>
         </fieldset>
@@ -146,37 +151,51 @@
     <details class="report-method" id="method-help">
       <summary id="method-heading">How it works</summary>
       <div class="method-body">
-        <p class="method-intro">A script pulls out what you said in AI chats and looks for repeated phrases, words and ideas in your messages.</p>
-        <table class="method-table" aria-labelledby="method-heading">
-          <colgroup><col class="method-label-column"><col></colgroup>
-          <tbody>
-            <tr><th scope="row">Transcript import</th><td>The script uses file structure and speaker fields to search only user messages in supported transcripts. It searches plain files and pasted text in full.</td></tr>
-            <tr><th scope="row">Repeated wording</th><td id="method-wording">Separate occurrences anywhere in the included text.</td></tr>
-            <tr><th scope="row">Phrase boundaries</th><td>Consecutive words can match, such as ‘paper trail’. A match stops at a line break or sentence ending.</td></tr>
-            <tr><th scope="row">Word variants</th><td>English word endings can match, such as ‘review’ and ‘reviewing’. A spelling match needs a shared word immediately before or after both forms.</td></tr>
-            <tr><th scope="row">Similar passages</th><td>MiniLM represents each passage as a list of numbers. Cosine similarity measures how closely the resulting vectors point in the same direction. A score of 1 means the directions align.</td></tr>
-            <tr><th scope="row">Passage groups</th><td id="method-passages">At least two different wordings and two non-overlapping excerpts.</td></tr>
-          </tbody>
-        </table>
+        <div class="method-overview">
+          <section>
+            <h2>Read your messages</h2>
+            <p>A script identifies speakers in supported transcripts and searches only your messages. It searches plain files and pasted text in full.</p>
+          </section>
+          <section>
+            <h2>Find catchphrases</h2>
+            <p>A catchphrase repeats and needs at least two content words, such as nouns or main verbs. Short matches need different surrounding words. Two-word pairs also need to occur together often.</p>
+          </section>
+          <section>
+            <h2>Compare passages</h2>
+            <p>MiniLM turns passages into lists of numbers. The script compares those lists to find passages that express similar ideas in different words.</p>
+          </section>
+        </div>
+        <p class="method-privacy"><strong>Privacy</strong> Files and pasted text stay on your device.</p>
         <details class="method-parameters" id="method-parameters" hidden>
-          <summary id="method-parameters-heading">Matching parameters</summary>
-          <table class="method-table" aria-labelledby="method-parameters-heading">
-            <colgroup><col class="method-label-column"><col></colgroup>
-            <tbody>
-              <tr><th scope="row">Spelling candidates</th><td>Same first letter and at least five letters in both forms. The preferred form occurs at least twice as often.</td></tr>
-              <tr><th scope="row">Spelling edits</th><td id="method-typos"></td></tr>
-              <tr><th scope="row">Spelling preference</th><td>Fewest edits, then most shared neighbouring words, then highest frequency. A tie keeps the original spelling.</td></tr>
-              <tr><th scope="row">Passage size</th><td id="method-windows"></td></tr>
-              <tr><th scope="row">Passage model</th><td id="method-model"></td></tr>
-              <tr><th scope="row">Quotes shown</th><td id="method-quotes"></td></tr>
-            </tbody>
-          </table>
+          <summary>Matching parameters</summary>
+          <div class="method-details">
+            <section>
+              <h2>Words and phrases</h2>
+              <dl>
+                <div><dt>Repeat count</dt><dd id="method-wording"></dd></div>
+                <div><dt>Phrase boundaries</dt><dd>The search stops at commas, sentence endings and line breaks. It skips paths and URLs.</dd></div>
+                <div><dt>Two-word pairs</dt><dd id="method-pairs"></dd></div>
+                <div><dt>Rare-word exception</dt><dd id="method-rare-pairs"></dd></div>
+                <div><dt>Word variants</dt><dd>English endings can match, such as ‘review’ and ‘reviewing’. Spelling variants share a first letter and a word directly before or after both forms. Both forms need at least five letters. The preferred spelling occurs at least twice as often.</dd></div>
+                <div><dt>Spelling edits</dt><dd id="method-typos"></dd></div>
+                <div><dt>Choosing a spelling</dt><dd>Fewest edits, then most shared neighbouring words, then highest frequency. A tie keeps the original spelling.</dd></div>
+              </dl>
+            </section>
+            <section>
+              <h2>Similar passages</h2>
+              <dl>
+                <div><dt>Passage size</dt><dd id="method-windows"></dd></div>
+                <div><dt>Grouping</dt><dd id="method-passages"></dd></div>
+                <div><dt>Passage model</dt><dd id="method-model"></dd></div>
+                <div><dt>Quotes in each result</dt><dd id="method-quotes"></dd></div>
+              </dl>
+            </section>
+          </div>
         </details>
       </div>
     </details>
-    <footer class="app-footer">
-      <p class="privacy-notice"><strong>Privacy</strong> Files and pasted text stay on your device.</p>
-      <a class="legal-notice" href="./licenses/THIRD-PARTY.txt" hidden>Third-party notices</a>
+    <footer class="app-footer" hidden>
+      <a href="./licenses/THIRD-PARTY.txt">Third-party notices</a>
     </footer>
   </main>
 

@@ -25,6 +25,34 @@ def phrases(texts, normalization="exact", **options):
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_catchphrases_require_distinctive_wording_and_boundaries(self):
+        messages = [
+            "Look at the meter. Are you serious? Try again. Check the brass compass before leaving. Review levels, restore power safely.",
+            "Look at the switch. Are you serious? Try again. The brass compass points west. Check levels, restore power quickly.",
+            "Look at the chart. Are you serious? Try again. A brass compass fell. You absolute clown.",
+            "You absolute clown. Run build.py carefully.",
+            "You absolute clown. Run build.py slowly.",
+        ]
+        source = {
+            "name": "messages.jsonl",
+            "text": "\n".join(json.dumps({"text": message}) for message in messages),
+        }
+        results = {
+            row["label"].casefold(): row["count"]
+            for row in distinctive_phrases(read_sources([source]))
+        }
+        self.assertEqual(results["brass compass"], 3)
+        for fragment in (
+            "look at",
+            "are you serious",
+            "try again",
+            "levels, restore power",
+            "you absolute clown",
+            "absolute clown",
+            "run build.py",
+        ):
+            self.assertNotIn(fragment, results)
+
     def test_report_counts_words_in_the_text_actually_analyzed(self):
         sources = [
             {"name": "notes.txt", "text": "- One more thought."},

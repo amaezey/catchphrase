@@ -32,7 +32,7 @@ async function loadEngine() {
 }
 
 async function handle({ id, path, body }) {
-  const stage = (value) => self.postMessage({ id, stage: value });
+  const stage = (value, progress) => self.postMessage({ id, stage: value, progress });
   try {
     if (!engine && path === "/api/analyze") stage("loading");
     engine ??= loadEngine().catch((error) => {
@@ -56,7 +56,8 @@ async function handle({ id, path, body }) {
           analysis.find_phrases();
           stage("passages");
           const texts = JSON.parse(analysis.prepare_passages());
-          const vectors = await embedPassages(texts, () => stage("model"));
+          const vectors = await embedPassages(texts, stage);
+          stage("scoring");
           payload = analysis.finish(JSON.stringify(vectors));
         } finally {
           analysis.destroy();

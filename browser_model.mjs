@@ -9,13 +9,16 @@ const assetHashes = {
   "tokenizer_config.json": "abda01c8c14c5151ae498aceb30db406d6b91242c394fd88d3b6fd5a63a101e6",
 };
 const batchSize = 16;
+const modelTimeoutMs = 120_000;
+const progressIntervalMs = 500;
 
 let model;
 
-async function verifiedAsset(name) {
+async function verifiedAsset(name, signal) {
   const response = await fetch(new URL(name, modelBase), {
     credentials: "omit",
     referrerPolicy: "no-referrer",
+    signal,
   });
   if (!response.ok) throw new Error(`Could not download ${name} for passage matching.`);
   const bytes = await response.arrayBuffer();
@@ -25,17 +28,33 @@ async function verifiedAsset(name) {
   return bytes;
 }
 
-async function loadModel() {
+async function loadModel(reportStage) {
   // A dedicated worker already keeps inference off the page thread.
   env.wasm.numThreads = 1;
   env.wasm.proxy = false;
+  env.wasm.initTimeout = modelTimeoutMs;
   env.wasm.wasmPaths = new URL("./inference/", import.meta.url).href;
 
-  const [weights, vocabulary, config] = await Promise.all([
-    verifiedAsset("model.onnx"),
-    verifiedAsset("tokenizer.json"),
-    verifiedAsset("tokenizer_config.json"),
-  ]);
+  reportStage("model");
+  const downloads = new AbortController();
+  const timeout = setTimeout(() => {
+    downloads.abort(new Error("The passage model download timed out. Try again."));
+  }, modelTimeoutMs);
+  let weights, vocabulary, config;
+  try {
+    [weights, vocabulary, config] = await Promise.all([
+      verifiedAsset("model.onnx", downloads.signal),
+      verifiedAsset("tokenizer.json", downloads.signal),
+      verifiedAsset("tokenizer_config.json", downloads.signal),
+    ]);
+  } catch (error) {
+    if (downloads.signal.aborted) throw downloads.signal.reason;
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    downloads.abort();
+  }
+  reportStage("model-init");
   const decoder = new TextDecoder();
   const definition = JSON.parse(decoder.decode(vocabulary));
   const tokenizer = new Tokenizer(definition, JSON.parse(decoder.decode(config)));
@@ -43,16 +62,20 @@ async function loadModel() {
   return { tokenizer, session, tokenLimit: definition.truncation.max_length };
 }
 
-async function embedBatch(texts, { tokenizer, session, tokenLimit }) {
-  const tokens = texts.map((text) => {
+function passageTokens(texts, { tokenizer, tokenLimit }) {
+  return texts.map((text, index) => {
     const { ids } = tokenizer.encode(text, { add_special_tokens: true });
     // Truncate from the right while retaining the closing [SEP] token.
-    return ids.length > tokenLimit ? [...ids.slice(0, tokenLimit - 1), ids.at(-1)] : ids;
-  });
+    const tokens = ids.length > tokenLimit ? [...ids.slice(0, tokenLimit - 1), ids.at(-1)] : ids;
+    return { index, tokens };
+  }).sort((left, right) => left.tokens.length - right.tokens.length);
+}
+
+async function embedBatch(tokens, { tokenizer, session }) {
   const lengths = tokens.map((sequence) => sequence.length);
   const width = Math.max(...lengths);
-  const shape = [texts.length, width];
-  const ids = new BigInt64Array(texts.length * width);
+  const shape = [tokens.length, width];
+  const ids = new BigInt64Array(tokens.length * width);
   const mask = new BigInt64Array(ids.length);
   ids.fill(BigInt(tokenizer.token_to_id("[PAD]")));
   for (const [index, sequence] of tokens.entries()) {
@@ -88,17 +111,29 @@ async function embedBatch(texts, { tokenizer, session, tokenLimit }) {
   }
 }
 
-export async function embedPassages(texts, onModelLoad = () => {}) {
+export async function embedPassages(texts, reportStage = () => {}) {
   if (!texts.length) return [];
-  if (!model) onModelLoad();
-  model ??= loadModel().catch((error) => {
+  model ??= loadModel(reportStage).catch((error) => {
     model = undefined;
     throw error;
   });
   const loaded = await model;
+  const total = texts.length;
+  reportStage("embedding", { completed: 0, total });
+  let lastProgress = performance.now();
+  // Similar lengths avoid padding shorter passages to the longest one in each batch.
+  const ordered = passageTokens(texts, loaded);
   const vectors = [];
-  for (let start = 0; start < texts.length; start += batchSize) {
-    vectors.push(...await embedBatch(texts.slice(start, start + batchSize), loaded));
+  for (let start = 0; start < total; start += batchSize) {
+    const batch = ordered.slice(start, start + batchSize);
+    const embedded = await embedBatch(batch.map(({ tokens }) => tokens), loaded);
+    for (const [index, passage] of batch.entries()) vectors[passage.index] = embedded[index];
+    const completed = start + batch.length;
+    const now = performance.now();
+    if (completed === total || now - lastProgress >= progressIntervalMs) {
+      reportStage("embedding", { completed, total });
+      lastProgress = now;
+    }
   }
   return vectors;
 }

@@ -13,12 +13,12 @@ The first search downloads about 90 MB of model weights.
 ## How it works
 
 1. The script checks the file structure and speaker fields to identify supported transcript formats. By default, it searches only user messages and skips agent replies. It searches plain files and pasted text in full.
-2. A word or phrase needs at least two separate occurrences across the inputs. The script can match different English word endings and some spelling variants.
+2. A word or phrase needs at least two separate occurrences across the inputs. Catchphrases need two or more words apart from common connectors, pronouns and filler. Short phrases need varied surroundings, and two-word phrases must often occur as a pair. The script can match different English word endings and some spelling variants.
 3. MiniLM converts each passage into a vector. The script uses cosine similarity to compare passages and groups them when every pair reaches 0.70.
 
 ## Run on your computer
 
-On macOS, open `Recurring Text.command` in Finder. The launcher opens the app in your browser. Paste text or choose files, then select **Find repeats**. The report opens in the same page.
+On macOS, open `Recurring Text.command` in Finder. The launcher opens the app in your browser. Paste text or choose files, then select **Find catchphrases**. The report opens in the same page.
 
 Analysis runs on your computer. The first run may download model files. Close the launcher's Terminal window when you finish.
 

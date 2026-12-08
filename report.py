@@ -24,6 +24,302 @@ STEMMING_LANGUAGE = "english"
 TYPO_EDITS = 1
 PASSAGE_WORDS = 64
 PASSAGE_OVERLAP_WORDS = 18
+PHRASE_BREAK = re.compile(
+    r"(?<!\w)(?:https?://|file://|~/|/)[^\s<>\"']+"
+    r"|(?<!\w)#[\da-f]{3,8}\b(?![\w-])"
+    r"|[,;:](?=\s)|[–—]|[.!?][\"”’)](?=\s)|(?<=\w)\.(?=\w)",
+    re.IGNORECASE,
+)
+OPEN_ENDS = frozenset(
+    [
+        "a",
+        "an",
+        "the",
+        "my",
+        "your",
+        "its",
+        "his",
+        "her",
+        "our",
+        "their",
+        "this",
+        "these",
+        "that",
+        "those",
+        "and",
+        "or",
+        "but",
+        "nor",
+        "if",
+        "because",
+        "as",
+        "than",
+        "unless",
+        "although",
+        "while",
+        "about",
+        "above",
+        "across",
+        "after",
+        "against",
+        "along",
+        "among",
+        "around",
+        "at",
+        "before",
+        "behind",
+        "below",
+        "beneath",
+        "beside",
+        "between",
+        "beyond",
+        "by",
+        "despite",
+        "during",
+        "except",
+        "for",
+        "from",
+        "in",
+        "inside",
+        "into",
+        "like",
+        "near",
+        "of",
+        "off",
+        "on",
+        "onto",
+        "outside",
+        "over",
+        "per",
+        "since",
+        "through",
+        "throughout",
+        "to",
+        "toward",
+        "towards",
+        "under",
+        "underneath",
+        "until",
+        "upon",
+        "via",
+        "with",
+        "within",
+        "without",
+    ]
+)
+# English grammatical and discourse words do not establish a distinctive phrase.
+FUNCTION_WORDS = OPEN_ENDS | frozenset(
+    [
+        "i",
+        "me",
+        "mine",
+        "myself",
+        "you",
+        "yours",
+        "yourself",
+        "yourselves",
+        "he",
+        "him",
+        "himself",
+        "she",
+        "hers",
+        "herself",
+        "it",
+        "itself",
+        "we",
+        "us",
+        "ours",
+        "ourselves",
+        "they",
+        "them",
+        "theirs",
+        "themselves",
+        "there",
+        "what",
+        "whatever",
+        "which",
+        "whichever",
+        "who",
+        "whom",
+        "whose",
+        "whomsoever",
+        "whoever",
+        "when",
+        "whenever",
+        "where",
+        "wherever",
+        "why",
+        "how",
+        "however",
+        "here",
+        "am",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "being",
+        "can",
+        "could",
+        "do",
+        "does",
+        "did",
+        "doing",
+        "done",
+        "have",
+        "has",
+        "had",
+        "having",
+        "may",
+        "might",
+        "must",
+        "shall",
+        "should",
+        "will",
+        "would",
+        "i'm",
+        "you're",
+        "he's",
+        "she's",
+        "it's",
+        "we're",
+        "they're",
+        "that's",
+        "what's",
+        "there's",
+        "i've",
+        "you've",
+        "we've",
+        "they've",
+        "i'll",
+        "you'll",
+        "he'll",
+        "she'll",
+        "it'll",
+        "we'll",
+        "they'll",
+        "i'd",
+        "you'd",
+        "he'd",
+        "she'd",
+        "we'd",
+        "they'd",
+        "isn't",
+        "aren't",
+        "wasn't",
+        "weren't",
+        "don't",
+        "doesn't",
+        "didn't",
+        "can't",
+        "couldn't",
+        "won't",
+        "wouldn't",
+        "shouldn't",
+        "haven't",
+        "hasn't",
+        "hadn't",
+        "ain't",
+        "aren't",
+        "cannot",
+        "dont",
+        "doesnt",
+        "didnt",
+        "cant",
+        "couldnt",
+        "wont",
+        "wouldnt",
+        "shouldnt",
+        "havent",
+        "hasnt",
+        "isnt",
+        "arent",
+        "im",
+        "youre",
+        "hes",
+        "shes",
+        "its",
+        "were",
+        "theyre",
+        "ive",
+        "youve",
+        "weve",
+        "theyve",
+        "id",
+        "all",
+        "any",
+        "both",
+        "each",
+        "either",
+        "every",
+        "few",
+        "many",
+        "most",
+        "much",
+        "neither",
+        "no",
+        "none",
+        "other",
+        "same",
+        "several",
+        "some",
+        "such",
+        "not",
+        "never",
+        "ever",
+        "more",
+        "less",
+        "only",
+        "just",
+        "even",
+        "again",
+        "also",
+        "already",
+        "almost",
+        "still",
+        "yet",
+        "then",
+        "now",
+        "once",
+        "very",
+        "really",
+        "so",
+        "too",
+        "well",
+        "rather",
+        "quite",
+        "instead",
+        "hence",
+        "thus",
+        "yes",
+        "yeah",
+        "yep",
+        "okay",
+        "ok",
+        "oh",
+        "uh",
+        "um",
+        "first",
+        "second",
+        "third",
+        "please",
+        "actually",
+        "basically",
+        "perhaps",
+        "maybe",
+        "fuck",
+        "fucked",
+        "fucking",
+        "shit",
+        "bullshit",
+        "damn",
+    ]
+)
+MIN_BIGRAM_COUPLING = 0.25
+MIN_BIGRAM_REVERSE_COUPLING = 0.15
+RARE_WORD_COUPLING = 0.90
+MAX_SHORT_EXTENSION_SHARE = 0.85
 
 
 @dataclass(frozen=True)
@@ -185,12 +481,86 @@ def split_words(tokens: list[Token], start: int, width: int):
         yield from tokens[index][0].split()
 
 
+def phrase_sections(text):
+    # The report should not join a phrase across a pause or clause boundary.
+    for start, end in segment(text, "sentence"):
+        for boundary in PHRASE_BREAK.finditer(text, start, end):
+            if text[start : boundary.start()].strip():
+                yield start, boundary.start()
+            start = boundary.end()
+        if text[start:end].strip():
+            yield start, end
+
+
+def content_words(text, tokens):
+    return [
+        word
+        for word, left, right in tokens
+        if (surface := text[left:right].casefold().replace("’", "'"))
+        not in FUNCTION_WORDS
+        and any(letter.isalpha() for letter in surface)
+    ]
+
+
+def short_contexts(token_units, refs, width):
+    contexts = []
+    for unit, start in refs:
+        tokens = token_units[unit]
+        end = start + width
+        before = tokens[start - 1][0] if start else None
+        after = tokens[end][0] if end < len(tokens) else None
+        contexts.append((before, after))
+    return contexts
+
+
+def distinctive_shape(sentences, token_units, refs, width, word_count, frequencies):
+    unit, start = refs[0]
+    text = sentences[unit][2]
+    tokens = token_units[unit][start : start + width]
+    if width == 1:
+        return True
+    meaningful = content_words(text, tokens)
+    _, left, right = tokens[-1]
+    if len(meaningful) < 2 or text[left:right].casefold() in OPEN_ENDS:
+        return False
+    if word_count > 3 or len(meaningful) >= 3:
+        return True
+
+    contexts = short_contexts(token_units, refs, width)
+    varied = {(before, after) for before, after in contexts if before or after}
+    if len(varied) < 2:
+        return False
+    extensions = (
+        Counter(before for before, _ in contexts if before),
+        Counter(after for _, after in contexts if after),
+    )
+    dominant = max((count for side in extensions for count in side.values()), default=0)
+    if len(refs) >= 4 and dominant / len(refs) > MAX_SHORT_EXTENSION_SHARE:
+        return False
+    embedded = sum(bool(before and after) for before, after in varied)
+    if word_count != 2:
+        return embedded >= 2
+
+    # Compare the joint count against uses of each word. A rare word can
+    # establish a strong pair even when the more common word stands alone.
+    rarer, commoner = sorted(frequencies[word] for word in meaningful)
+    coupling = len(refs) / rarer
+    strong_pair = (
+        coupling >= MIN_BIGRAM_COUPLING
+        and len(refs) / commoner >= MIN_BIGRAM_REVERSE_COUPLING
+    )
+    if strong_pair and embedded >= 2:
+        return True
+    isolated = contexts.count((None, None))
+    return coupling >= RARE_WORD_COUPLING and isolated * 2 < len(refs)
+
+
 def distinctive_phrases(records):
-    # Search within sentences and keep their offsets in the original record.
+    # Search within clause boundaries and keep offsets in the original record.
     sentences = [
         (index, start, record.text[start:end])
         for index, record in enumerate(records)
-        for start, end in segment(record.text, "sentence")
+        for start, end in phrase_sections(record.text)
     ]
     token_units = index_tokens(
         [text for _, _, text in sentences],
@@ -200,7 +570,7 @@ def distinctive_phrases(records):
     )
     boundaries = [word_boundaries(tokens) for tokens in token_units]
     candidates: dict[tuple[int, ...], list[PhraseSpan]] = defaultdict(list)
-    frequencies = {}
+    frequencies = Counter(word for tokens in token_units for word, _, _ in tokens)
     for width, positions in iter_spans(token_units, PHRASE_MIN_OCCURRENCES, None):
         unit, start = positions[0]
         word_offsets = boundaries[unit]
@@ -208,10 +578,11 @@ def distinctive_phrases(records):
         if word_offsets is not None:
             word_count = word_offsets[start + width] - word_offsets[start]
         refs = non_overlapping(positions, width)
-        if word_count == 1:
-            word = next(split_words(token_units[unit], start, width))
-            frequencies[word] = len(refs)
         if len(refs) < PHRASE_MIN_OCCURRENCES:
+            continue
+        if word_count > 1 and not distinctive_shape(
+            sentences, token_units, refs, width, word_count, frequencies
+        ):
             continue
 
         signature = tuple(unit for unit, _ in refs)
@@ -257,9 +628,12 @@ def distinctive_phrases(records):
             information = sum(
                 math.log1p(total / frequencies.get(word, 1)) for word in words
             ) / len(words)
-            # Balance distinct wording and recurrence without letting length dominate.
-            length_weight = 1 + math.log(len(words)) / 3
-            score = math.sqrt(item["count"]) * information**2 * length_weight
+            # Repetition matters, with diminishing returns for very frequent text.
+            length_weight = 1 + math.log(min(len(words), 4)) / 5
+            if len(words) == 1:
+                score = math.sqrt(item["count"]) * information**2
+            else:
+                score = math.log1p(item["count"]) * information**2 * length_weight
             ranked.append((score, item))
     ranked.sort(
         key=lambda pair: (-pair[0], -pair[1]["count"], pair[1]["label"].casefold())
@@ -293,15 +667,28 @@ def match_passages(records, passages, vectors):
     return [item for _, item in ranked], len(passages) * (len(passages) - 1) // 2
 
 
-def related_ideas(records, *, model_path, model_cache, local_files_only):
+def related_ideas(
+    records,
+    *,
+    model_path,
+    model_cache,
+    local_files_only,
+    progress: Callable[[str], None] | None = None,
+    embedding_progress: Callable[[int, int], None] | None = None,
+):
     passages = report_passages(records)
+    if passages and progress is not None:
+        progress("model")
     vectors = embed_passages(
         passages,
         model=DEFAULT_MODEL,
         model_cache=model_cache,
         local_files_only=local_files_only,
         model_path=model_path,
+        progress=embedding_progress,
     )
+    if progress is not None:
+        progress("scoring")
     return match_passages(records, passages, vectors)
 
 
@@ -309,6 +696,9 @@ def matching_settings():
     """Describe the parameters used for matching and displaying examples."""
     return {
         "phrase_min_occurrences": PHRASE_MIN_OCCURRENCES,
+        "bigram_rarer_word_share": MIN_BIGRAM_COUPLING,
+        "bigram_commoner_word_share": MIN_BIGRAM_REVERSE_COUPLING,
+        "bigram_rare_word_share": RARE_WORD_COUPLING,
         "stemming_language": STEMMING_LANGUAGE,
         "typo_edits": TYPO_EDITS,
         "passage_words": PASSAGE_WORDS,
@@ -326,6 +716,7 @@ def build_report(
     model_cache: Path | None = None,
     local_files_only: bool = False,
     progress: Callable[[str], None] | None = None,
+    embedding_progress: Callable[[int, int], None] | None = None,
 ) -> dict:
     """Find distinct repeats and related passages without creating output files."""
     if progress is not None:
@@ -343,6 +734,8 @@ def build_report(
         model_path=model_path,
         model_cache=model_cache,
         local_files_only=local_files_only,
+        progress=progress,
+        embedding_progress=embedding_progress,
     )
     return report_results(records, phrases, ideas, comparisons)
 

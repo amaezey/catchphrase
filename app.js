@@ -12,11 +12,16 @@ const filePanel = byId("file-panel");
 const fileAttention = byId("file-attention");
 const fileList = byId("file-list");
 const includedFiles = byId("included-files");
+const includedFilesToggle = byId("included-files-toggle");
 const includedFileList = byId("included-file-list");
 const clearFiles = byId("clear-files");
 const startOver = byId("start-over");
 const analyze = byId("analyze");
+const cancelAnalysis = byId("cancel-analysis");
 const status = byId("status");
+const analysisProgress = byId("analysis-progress");
+const passageProgress = byId("passage-progress");
+const passageProgressCount = byId("passage-progress-count");
 const selection = byId("selection");
 const error = byId("error");
 const report = byId("report");
@@ -30,15 +35,18 @@ const resultCount = byId("result-count");
 const matches = byId("matches");
 const more = byId("show-more");
 const views = Array.from(document.querySelectorAll('input[name="view"]'));
-const viewNames = { phrases: "Phrases", words: "Words", ideas: "Similar passages" };
+const viewNames = { phrases: "Catchphrases", words: "Words", ideas: "Similar passages" };
+const inBrowser = document.documentElement.dataset.processing === "browser";
 const stages = {
   loading: "Loading browser analysis tools…",
-  model: "Loading the passage model…",
+  model: inBrowser ? "Downloading the passage model…" : "Loading the passage model…",
+  "model-init": "Preparing the passage model…",
   reading: "Reading inputs…",
-  phrases: "Finding repeated wording…",
-  passages: "Comparing passages…",
+  phrases: "Finding catchphrases…",
+  passages: "Preparing passages…",
+  embedding: "Processing passages…",
+  scoring: "Comparing passages…",
 };
-const inBrowser = document.documentElement.dataset.processing === "browser";
 const browserClient = inBrowser ? import("./browser_client.mjs") : null;
 
 const sampleText = `We keep a paper trail for every change. The paper trail should tell the next person what happened.
@@ -57,6 +65,7 @@ const databaseFile = /\.(sqlite3?|db)(?:-(?:wal|shm))?$/i;
 const numbers = new Intl.NumberFormat();
 let uploads = [];
 let pending = false;
+let analysisController;
 let reading = false;
 let result;
 let filtered = [];
@@ -84,8 +93,20 @@ function showError(message = "") {
 }
 
 function announce(message, visible = false) {
-  status.textContent = message;
+  if (status.textContent !== message) status.textContent = message;
   status.classList.toggle("visually-hidden", !visible);
+}
+
+function showAnalysisStage(stage, progress) {
+  if (!stages[stage]) return;
+  announce(stages[stage], true);
+  analysisProgress.hidden = !progress?.total;
+  if (progress?.total) {
+    const { completed, total } = progress;
+    passageProgress.max = total;
+    passageProgress.value = completed;
+    passageProgressCount.textContent = `${numbers.format(completed)} of ${numbers.format(total)}`;
+  }
 }
 
 function ready(upload) {
@@ -120,15 +141,17 @@ function updateInputs() {
   const filesChecking = uploads.filter(({ inspection }) => inspection.status === "checking").length;
   const filesToReview = uploads.filter(({ inspection }) => inspection.status === "choose").length;
   const filesExcluded = uploads.length - filesReady - filesChecking - filesToReview;
-  sample.hidden = pasted || uploads.length > 0;
+  sample.hidden = pending || pasted || uploads.length > 0;
   sample.disabled = pending || reading;
   textInput.disabled = pending;
   chooseFiles.disabled = pending || reading;
+  clearFiles.hidden = uploads.length < 2;
   clearFiles.disabled = pending || reading;
   backToResults.disabled = pending || reading;
   startOver.hidden = !result && uploads.length === 0 && !textInput.value;
   startOver.disabled = pending || reading;
   analyze.disabled = pending || reading || (!pasted && filesReady === 0);
+  cancelAnalysis.hidden = !pending;
   const message = uploads.length ? [
     `${numbers.format(filesReady)} included`,
     filesToReview ? `${numbers.format(filesToReview)} need${filesToReview === 1 ? "s" : ""} review` : "",
@@ -244,7 +267,7 @@ function fileStatus(inspection) {
   return { kind: "ready", label: "Included", help };
 }
 
-function fileDetail(inspection) {
+function fileDetail(inspection, showFormat = true) {
   if (inspection.status === "checking") return "Checking…";
   if (inspection.status === "error") return (inspection.message || "File could not be read").replace(/\.+$/u, "");
   const detected = inspection.detected ?? [];
@@ -262,7 +285,7 @@ function fileDetail(inspection) {
     : inspection.format === "prepared"
       ? count(inspection.kept, "text entry", "text entries")
       : count(inspection.kept, "user message");
-  return `${format}${original} · ${included}${skipped}`;
+  return showFormat ? `${format}${original} · ${included}${skipped}` : `${included}${skipped}`;
 }
 
 function closeFileStatusTips(except) {
@@ -340,11 +363,12 @@ function renderUploadRow(upload, index) {
   overview.append(fileName, fileStatusHelp(inspection, tooltipId));
 
   const format = element("div", "file-reading");
-  const detail = element("p", inspection.status === "error" ? "file-detail file-error" : "file-detail", fileDetail(inspection));
-  detail.id = `file-detail-${index}`;
-  format.append(detail);
   const canChoose = inspection.options?.length
     && (inspection.status !== "ready" || inspection.options.length > 1 || inspection.formatOverride);
+  const showFormat = !canChoose || inspection.status !== "ready" || Boolean(inspection.formatOverride);
+  const detail = element("p", inspection.status === "error" ? "file-detail file-error" : "file-detail", fileDetail(inspection, showFormat));
+  detail.id = `file-detail-${index}`;
+  format.append(detail);
   if (canChoose) format.append(formatPicker(upload, `${detail.id} ${tooltipId}`));
   if (inspection.retry) {
     const retry = element("button", "file-button retry-file", "Retry");
@@ -369,7 +393,8 @@ function renderUploadRow(upload, index) {
     renderFiles();
     const next = near && (!ready(near) || includedFiles.open)
       ? renderedUploadRows.get(near)?.querySelector(".file-remove") : null;
-    const includedSummary = includedFiles.hidden ? null : includedFiles.querySelector("summary");
+    const includedSummary = includedFiles.hidden || includedFilesToggle.hidden
+      ? null : includedFilesToggle;
     (next ?? includedSummary ?? fileList.querySelector(".file-remove") ?? chooseFiles).focus();
   });
   row.append(overview, format, remove);
@@ -394,10 +419,10 @@ function renderFiles() {
   byId("show-included-files").textContent = `Show ${count(included.length, "included file")}`;
   byId("hide-included-files").textContent = `Hide ${count(included.length, "included file")}`;
   const long = included.length > 5;
-  if (!reading && (!included.length || long !== longIncludedList)) {
-    includedFiles.open = !long;
-    longIncludedList = long;
-  }
+  includedFilesToggle.hidden = !long;
+  if (!long) includedFiles.open = true;
+  else if (!reading && !longIncludedList) includedFiles.open = false;
+  if (!reading) longIncludedList = long;
   filePanel.hidden = uploads.length === 0;
   byId("files-heading").textContent = `Files (${numbers.format(uploads.length)})`;
   updateInputs();
@@ -410,15 +435,19 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeFileStatusTips();
 });
 
-async function postSources(path, body, stream = false) {
+async function postSources(path, body, stream = false, signal) {
   if (new Blob([body]).size > requestLimit) {
     throw new Error("The selected input exceeds 16 MiB. Remove a file or shorten the pasted text.");
   }
   if (browserClient) {
-    const { request } = await browserClient;
-    return request(path, body, (stage) => {
-      if (stages[stage]) announce(stages[stage], true);
-    });
+    const { request, cancelAnalysis: stopWorker } = await browserClient;
+    signal?.throwIfAborted();
+    signal?.addEventListener("abort", stopWorker, { once: true });
+    try {
+      return await request(path, body, showAnalysisStage);
+    } finally {
+      signal?.removeEventListener("abort", stopWorker);
+    }
   }
   const headers = { "Content-Type": "application/json" };
   if (stream) headers.Accept = "application/x-ndjson";
@@ -428,8 +457,10 @@ async function postSources(path, body, stream = false) {
       method: "POST",
       headers,
       body,
+      signal,
     });
   } catch {
+    signal?.throwIfAborted();
     throw new Error("Couldn’t reach the app. Check that it’s running and try again.");
   }
   if (response.ok && response.headers.get("Content-Type")?.includes("application/x-ndjson")) {
@@ -450,11 +481,11 @@ async function readReport(body) {
       const parts = value.split("\n");
       for (const part of parts.slice(0, -1)) {
         fragments.push(part);
-        const { stage, report: data, error: message } = JSON.parse(fragments.join(""));
+        const { stage, progress, report: data, error: message } = JSON.parse(fragments.join(""));
         fragments = [];
         if (message) throw new Error(message);
         if (data) return data;
-        if (stages[stage]) announce(stages[stage], true);
+        showAnalysisStage(stage, progress);
       }
       fragments.push(parts.at(-1));
     }
@@ -610,7 +641,9 @@ function setFileHelp(open) {
 
 fileHelpToggle.addEventListener("click", () => setFileHelp(fileHelpContent.hidden));
 document.addEventListener("click", (event) => {
-  if (!fileHelpContent.hidden && !fileHelpToggle.parentElement.contains(event.target)) {
+  if (!fileHelpContent.hidden
+    && !fileHelpToggle.contains(event.target)
+    && !fileHelpContent.contains(event.target)) {
     setFileHelp(false);
   }
 });
@@ -664,7 +697,10 @@ async function loadMatchingParameters() {
     if (!response.ok) return;
     const settings = await response.json();
     byId("method-wording").textContent = `At least ${count(settings.phrase_min_occurrences, "non-overlapping occurrence")} across all included text. These can be in the same file.`;
-    byId("method-passages").textContent = `Every pair needs a score of ${settings.similarity_threshold.toFixed(2)} or higher. Each group needs at least two different wordings and two non-overlapping excerpts.`;
+    const percent = (share) => `${Math.round(share * 100)}%`;
+    byId("method-pairs").textContent = `The pair needs two distinct contexts with words on both sides. It must account for at least ${percent(settings.bigram_rarer_word_share)} of uses of the rarer word and ${percent(settings.bigram_commoner_word_share)} of uses of the other word.`;
+    byId("method-rare-pairs").textContent = `A pair can also qualify at ${percent(settings.bigram_rare_word_share)} of uses of the rarer word. It still needs different surrounding words, and fewer than half its uses can stand alone.`;
+    byId("method-passages").textContent = `Every pair needs a cosine similarity score of ${settings.similarity_threshold.toFixed(2)} or higher on a scale that tops out at 1. Each group needs two different wordings and two separate excerpts.`;
     byId("method-typos").textContent = `Up to ${count(settings.typo_edits, "edit")} per word. Add, remove or replace a letter, or swap two adjacent letters.`;
     byId("method-windows").textContent = `Up to ${count(settings.passage_words, "word")}, with ${count(settings.passage_overlap_words, "word")} of overlap between sections of long text.`;
     byId("method-model").textContent = settings.passage_model;
@@ -941,6 +977,7 @@ function renderReport(data, sources, isSample) {
 }
 
 filter.addEventListener("input", renderView);
+cancelAnalysis.addEventListener("click", () => analysisController?.abort());
 editSources.addEventListener("click", showInputs);
 backToResults.addEventListener("click", showResults);
 for (const view of views) view.addEventListener("change", renderView);
@@ -973,22 +1010,30 @@ startOver.addEventListener("click", () => {
 
 async function runAnalysis(sources, isSample = false) {
   const trigger = isSample ? sample : analyze;
+  const controller = new AbortController();
+  analysisController = controller;
   pending = true;
   showError();
   updateInputs();
   updateReportNote();
-  announce(stages.reading, true);
+  showAnalysisStage("reading");
   try {
-    const data = await postSources("/api/analyze", JSON.stringify({ sources }), true);
+    const data = await postSources("/api/analyze", JSON.stringify({ sources }), true, controller.signal);
+    controller.signal.throwIfAborted();
     renderReport(data, sources, isSample);
   } catch (exception) {
-    showError(exception.message || "The app couldn’t complete the analysis. Check that it’s running and try again.");
+    if (!controller.signal.aborted) {
+      showError(exception.message || "The app couldn’t complete the analysis. Check that it’s running and try again.");
+    }
   } finally {
-    announce("");
+    const cancelled = controller.signal.aborted;
+    announce(cancelled ? "Analysis cancelled." : "", cancelled);
+    analysisProgress.hidden = true;
+    analysisController = undefined;
     pending = false;
     updateInputs();
     updateReportNote();
-    if (!form.hidden && document.activeElement === document.body) trigger.focus();
+    if (!form.hidden && (cancelled || document.activeElement === document.body)) trigger.focus();
   }
 }
 
