@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["app.js", "browser_worker.mjs", "scripts/*.mjs", "test_*.mjs"],
+  "project": ["*.js", "*.mjs", "scripts/**/*.mjs"],
+  "ignoreBinaries": ["ruff", "uv", "vale"]
+}

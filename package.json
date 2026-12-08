@@ -1,0 +1,28 @@
+{
+  "name": "catchphrase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "uv run --locked --script recurring_text.py --app --port 52515 --no-browser",
+    "build:web": "node scripts/build-web.mjs",
+    "test": "npm run test:python && npm run test:web",
+    "test:python": "sh scripts/test-python.sh",
+    "test:web": "node --test test_browser_client.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --quiet . && ruff check .",
+    "lint:unused": "knip",
+    "lint:prose": "vale sync >/dev/null && find . -name '*.md' -not -path './.git/*' -not -path './node_modules/*' -not -path './.vale/*' -not -path './dist/*' -not -path './out/*' -not -path './.venv/*' -exec vale {} +"
+  },
+  "dependencies": {
+    "@huggingface/tokenizers": "0.2.0",
+    "onnxruntime-web": "1.31.1",
+    "pyodide": "0.28.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "knip": "6.53.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "6.0.3"
+  }
+}

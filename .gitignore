@@ -1,0 +1,14 @@
+node_modules
+.venv/
+dist/
+out/
+*.tsbuildinfo
+.vale/styles/
+.env*
+!.env.example
+*.pem
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/

@@ -1,0 +1,62 @@
+Catchphrase third-party software notices
+
+Pyodide 0.28.3 — Mozilla Public License 2.0
+License: pyodide-MPL-2.0.txt
+The Pyodide runtime is included without changes. Its source code is
+available for free under the Mozilla Public License 2.0:
+https://github.com/pyodide/pyodide/tree/0.28.3
+https://github.com/pyodide/pyodide/archive/refs/tags/0.28.3.tar.gz
+
+CPython 3.13.2, built for Pyodide
+License and notices: CPython-3.13.2.txt
+Upstream source: https://github.com/python/cpython/tree/v3.13.2
+Pyodide build changes: https://github.com/pyodide/pyodide/tree/0.28.3/cpython
+
+Emscripten 4.0.9 and musl, used by the Pyodide runtime
+Notices: Emscripten-4.0.9.txt and musl.txt
+Source: https://github.com/emscripten-core/emscripten/tree/4.0.9
+
+ONNX Runtime Web 1.31.1 — MIT
+License: ONNX-Runtime-MIT.txt
+Upstream notices: ONNX-Runtime-ThirdPartyNotices.txt
+Source: https://github.com/microsoft/onnxruntime/tree/v1.31.1
+
+Hugging Face Tokenizers.js 0.2.0 — Apache License 2.0
+License: Apache-2.0.txt
+Source: https://github.com/huggingface/tokenizers.js
+Package: https://www.npmjs.com/package/@huggingface/tokenizers/v/0.2.0
+
+all-MiniLM-L6-v2 — Apache License 2.0
+License: Apache-2.0.txt
+Original model: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+ONNX conversion by Qdrant:
+https://huggingface.co/Qdrant/all-MiniLM-L6-v2-onnx/tree/d13954661f83248295ba75c1ed411eef3b7b936e
+
+NumPy 2.2.5 for Pyodide — BSD 3-Clause
+License and bundled notices: NumPy-*.txt
+Source: https://github.com/numpy/numpy/tree/v2.2.5
+
+python-zstandard 0.23.0 for Pyodide — BSD 3-Clause
+License: python-zstandard-BSD.txt
+Source: https://pypi.org/project/zstandard/0.23.0/
+
+CFFI 1.17.1 and pycparser 2.22 for Pyodide — MIT and BSD 3-Clause
+Licenses: cffi-MIT.txt and pycparser-BSD-3-Clause.txt
+Source: https://pypi.org/project/cffi/1.17.1/
+Source: https://pypi.org/project/pycparser/2.22/
+
+Snowball Stemmer 3.0.1 — BSD 3-Clause
+License: Snowball-BSD-3-Clause.txt
+Source: https://pypi.org/project/snowballstemmer/3.0.1/
+
+Pico CSS 2.1.1 — MIT
+License: Pico-MIT.txt
+Source: https://github.com/picocss/pico/tree/v2.1.1
+
+The CPython build includes zlib 1.3.1.
+License: zlib-1.3.1.txt
+Source: https://github.com/madler/zlib/tree/v1.3.1
+
+The python-zstandard build includes Zstandard 1.5.6.
+License: Zstandard-1.5.6-BSD.txt
+Source: https://github.com/facebook/zstd/tree/v1.5.6

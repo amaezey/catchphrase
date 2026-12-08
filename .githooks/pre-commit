@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+uv run --no-project python scripts/check_prose.py --staged
+npm run typecheck
+npm run lint

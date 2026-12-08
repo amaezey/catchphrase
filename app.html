@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Transcript analyst</title>
+  <link rel="stylesheet" href="/vendor/pico-2.1.1.min.css">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <p class="wordmark">Find your catchphrases</p>
+      <div class="workspace-actions">
+        <button class="text-button" id="edit-sources" type="button" title="Change inputs and keep the current report" hidden>
+          <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5 4 4M5 19l4-.8 11-11-3.2-3.2-11 11L5 19Z"></path></svg>
+          Edit inputs
+        </button>
+        <button class="text-button" id="back-to-results" type="button" hidden>
+          <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"></path></svg>
+          Back to results
+        </button>
+        <button class="text-button" id="start-over" type="button" title="Clear inputs and results" hidden>
+          <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"></path></svg>
+          Start over
+        </button>
+      </div>
+    </header>
+
+    <form class="analyzer" id="analyzer" aria-labelledby="sources-heading">
+      <header class="panel-heading">
+        <h1 id="sources-heading" tabindex="-1">Transcript analyst</h1>
+        <p class="form-intro">Upload or paste transcripts to find repeated phrases, words and concepts.</p>
+        <p class="privacy-notice"><strong>Privacy</strong> Files and pasted text stay on your device.</p>
+      </header>
+
+      <div class="upload-row">
+        <input id="files" type="file" accept=".txt,.md,.markdown,.json,.jsonl,.ndjson,.zip,.zst,text/plain" multiple hidden>
+        <button class="file-button" id="choose-files" type="button">
+          <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"></path></svg>
+          Choose files
+        </button>
+        <div class="file-help-group">
+          <button class="file-help-button" id="file-help-toggle" type="button" aria-expanded="false" aria-controls="file-help-content">Supported files</button>
+          <div class="file-help-content" id="file-help-content" hidden>
+            <p>Text, Markdown, JSON, JSONL, NDJSON, ZIP and ZST</p>
+            <p>Up to 16 MiB per run</p>
+          </div>
+        </div>
+      </div>
+
+      <section class="file-panel" id="file-panel" aria-labelledby="files-heading" hidden>
+        <header class="file-panel-heading">
+          <div>
+            <h2 id="files-heading">Files</h2>
+            <p class="visually-hidden" id="selection" role="status"></p>
+          </div>
+          <button class="text-button" id="clear-files" type="button">Clear files</button>
+        </header>
+        <section class="file-attention" id="file-attention" aria-labelledby="file-attention-heading" hidden>
+          <h3 id="file-attention-heading">Files to review</h3>
+          <ul class="file-list" id="file-list" role="list" aria-labelledby="file-attention-heading"></ul>
+        </section>
+        <details class="included-files" id="included-files" open hidden>
+          <summary>
+            <span id="show-included-files"></span>
+            <span id="hide-included-files"></span>
+          </summary>
+          <ul class="file-list" id="included-file-list" role="list" aria-label="Included files"></ul>
+        </details>
+      </section>
+
+      <div class="paste">
+        <label for="text-input">Paste text</label>
+        <textarea id="text-input" rows="4" spellcheck="false"></textarea>
+      </div>
+
+      <div class="submit-row">
+        <button class="primary" id="analyze" type="submit" aria-describedby="selection" disabled>Find repeats</button>
+        <button class="text-button" id="sample" type="button">Try an example</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <p class="error" id="error" role="alert"></p>
+    </form>
+
+    <section class="report" id="report" aria-labelledby="report-heading" hidden>
+      <header class="panel-heading report-heading">
+        <h1 id="report-heading" tabindex="-1">Repeated text</h1>
+      </header>
+      <p class="report-note" id="report-note" role="status" hidden></p>
+      <details class="run-details" id="run-details">
+        <summary id="sources-used" aria-controls="report-sources">
+          <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5H6v15h12V5h-3m-6-2h6v4H9zM9 11h6m-6 4h6"></path></svg>
+          Run details
+        </summary>
+        <div class="report-sources" id="report-sources">
+          <section class="run-analysis" aria-labelledby="run-analysis-heading">
+            <h2 id="run-analysis-heading">Run results</h2>
+            <dl class="run-stats">
+              <div><dt>Words searched</dt><dd id="run-input-word-count"></dd></div>
+              <div><dt>Repeated phrases</dt><dd id="run-phrase-count"></dd></div>
+              <div><dt>Repeated words</dt><dd id="run-word-count"></dd></div>
+              <div><dt>Similar passage groups</dt><dd id="run-idea-count"></dd></div>
+            </dl>
+            <p class="run-comparisons" id="passage-comparisons"></p>
+          </section>
+          <section class="run-inputs" aria-labelledby="run-input-heading">
+            <h2 id="run-input-heading">Inputs</h2>
+            <section class="run-excluded" id="run-excluded" aria-labelledby="run-excluded-heading" hidden>
+              <h3 id="run-excluded-heading"></h3>
+              <ul class="run-input-list" id="report-excluded-list"></ul>
+            </section>
+            <details class="run-included" id="run-included">
+              <summary id="run-included-count"></summary>
+              <ul class="run-input-list" id="report-source-list"></ul>
+            </details>
+          </section>
+        </div>
+      </details>
+
+      <div class="report-tools">
+        <fieldset class="report-views">
+          <legend class="visually-hidden">Result type</legend>
+          <label><input type="radio" name="view" value="phrases" checked><span id="phrases-label">Phrases</span></label>
+          <label><input type="radio" name="view" value="words"><span id="words-label">Words</span></label>
+          <label><input type="radio" name="view" value="ideas"><span id="ideas-label">Similar passages</span></label>
+        </fieldset>
+        <div class="search-group">
+          <label class="filter">
+            <span class="visually-hidden">Search results</span>
+            <input id="filter" type="search" placeholder="Search results">
+          </label>
+        </div>
+      </div>
+      <p class="visually-hidden" id="result-count" role="status"></p>
+      <p class="empty" id="empty" hidden></p>
+      <div class="matches" id="matches"></div>
+      <button class="file-button show-more" id="show-more" type="button" hidden>Show more</button>
+    </section>
+
+    <details class="report-method" id="method-help">
+      <summary id="method-heading">How matching works</summary>
+      <div class="method-body">
+        <table class="method-table" aria-labelledby="method-heading">
+          <colgroup><col class="method-label-column"><col></colgroup>
+          <tbody>
+            <tr><th scope="row">Transcript import</th><td>File structure identifies the export format. Speaker fields identify the user messages. Plain and pasted text are included in full.</td></tr>
+            <tr><th scope="row">Repeated wording</th><td id="method-wording">Separate occurrences anywhere in the included text.</td></tr>
+            <tr><th scope="row">Phrase boundaries</th><td>Consecutive words can match, such as ‘paper trail’. A match stops at a line break or sentence ending.</td></tr>
+            <tr><th scope="row">Word variants</th><td>English word endings can match, such as ‘review’ and ‘reviewing’. A spelling match needs a shared word immediately before or after both forms.</td></tr>
+            <tr><th scope="row">Similar passages</th><td>MiniLM represents each passage as a list of numbers. Cosine similarity measures how closely the resulting vectors point in the same direction. A score of 1 means the directions align.</td></tr>
+            <tr><th scope="row">Passage groups</th><td id="method-passages">At least two different wordings and two non-overlapping excerpts.</td></tr>
+          </tbody>
+        </table>
+        <details class="method-parameters" id="method-parameters" hidden>
+          <summary id="method-parameters-heading">Matching parameters</summary>
+          <table class="method-table" aria-labelledby="method-parameters-heading">
+            <colgroup><col class="method-label-column"><col></colgroup>
+            <tbody>
+              <tr><th scope="row">Spelling candidates</th><td>Same first letter and at least five letters in both forms. The preferred form occurs at least twice as often.</td></tr>
+              <tr><th scope="row">Spelling edits</th><td id="method-typos"></td></tr>
+              <tr><th scope="row">Spelling preference</th><td>Fewest edits, then most shared neighbouring words, then highest frequency. A tie keeps the original spelling.</td></tr>
+              <tr><th scope="row">Passage size</th><td id="method-windows"></td></tr>
+              <tr><th scope="row">Passage model</th><td id="method-model"></td></tr>
+              <tr><th scope="row">Quotes shown</th><td id="method-quotes"></td></tr>
+            </tbody>
+          </table>
+        </details>
+      </div>
+    </details>
+    <footer class="app-footer" hidden>
+      <a href="./licenses/THIRD-PARTY.txt">Third-party notices</a>
+    </footer>
+  </main>
+
+  <dialog class="source-dialog" id="source-dialog" aria-labelledby="source-dialog-heading">
+    <article>
+      <header>
+        <h2 id="source-dialog-heading">Source excerpt</h2>
+        <button class="text-button source-dialog-close" id="source-dialog-close" type="button" autofocus>Close</button>
+      </header>
+      <p class="source-dialog-location" id="source-dialog-location"></p>
+      <p class="source-dialog-status" id="source-dialog-status" role="status"></p>
+      <pre class="source-dialog-excerpt" id="source-dialog-excerpt" tabindex="0" aria-label="Quoted source text"></pre>
+    </article>
+  </dialog>
+
+  <div class="drop-feedback" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"></path></svg>
+    <span>Drop to add files</span>
+  </div>
+</body>
+</html>

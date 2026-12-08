@@ -1,0 +1,4 @@
+{"role": "user", "createdBy": "user", "text": "The copper lantern audit starts at noon. Please write down why each change was made."}
+{"role": "user", "createdBy": "agent", "text": "The violet turnip protocol is complete. The violet turnip protocol is archived."}
+{"role": "user", "payload_json": "{\"createdBy\": \"user\", \"text\": \"The copper lantern audit finishes on Friday. Record the reason for every change.\"}"}
+{"role": "assistant", "createdBy": "agent", "text": "A completed tool response."}
