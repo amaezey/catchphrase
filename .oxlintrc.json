@@ -7,5 +7,5 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error"
   },
-  "ignorePatterns": ["dist/**", "out/**", "vendor/**"]
+  "ignorePatterns": ["dist/**", "out/**", "web/vendor/**"]
 }

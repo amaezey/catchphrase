@@ -9,8 +9,10 @@ from typing import TypedDict
 import numpy as np
 from numpy.typing import NDArray
 
+from .text import SENTENCE_BREAK
+
+DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 WORD = re.compile(r"\S+")
-SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|(?<=[。！？])|\n+")
 
 
 class Occurrence(TypedDict):

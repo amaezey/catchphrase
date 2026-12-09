@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cancelAnalysis, request } from "./browser_client.mjs";
+import { cancelAnalysis, request } from "../web/browser_client.mjs";
 
 test("transcript data goes to a browser worker and analysis handles progress and failures", async (t) => {
   let instance;

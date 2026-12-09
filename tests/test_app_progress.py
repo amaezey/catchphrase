@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from app_server import PROGRESS_TYPE, ReportHandler
+from catchphrase.app_server import PROGRESS_TYPE, ReportHandler
 
 
 class ReportProgressTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class ReportProgressTests(unittest.TestCase):
 
         with (
             patch("fastembed.TextEmbedding") as model,
-            patch("semantic.monotonic", side_effect=[0, 0.5, 1, 1.1]),
+            patch("catchphrase.semantic.monotonic", side_effect=[0, 0.5, 1, 1.1]),
         ):
             model.return_value.embed.side_effect = lambda texts: (
                 np.ones(2, dtype=np.float32) for _ in texts

@@ -6,8 +6,8 @@ import json
 import unittest
 import zipfile
 
-from app_server import inspect_upload
-from transcript_import import inspect_source
+from catchphrase.app_server import inspect_upload
+from catchphrase.transcript_import import inspect_source
 
 
 def jsonl(rows, name="transcript.jsonl"):

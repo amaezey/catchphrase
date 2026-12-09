@@ -7,7 +7,7 @@
     "build:web": "node scripts/build-web.mjs",
     "test": "npm run test:python && npm run test:web",
     "test:python": "sh scripts/test-python.sh",
-    "test:web": "node --test test_browser_client.mjs",
+    "test:web": "node --test 'tests/**/*.mjs'",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --quiet . && ruff check .",
     "lint:unused": "knip",

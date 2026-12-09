@@ -2,8 +2,8 @@ import { embedPassages } from "./browser_model.mjs";
 
 const runtime = new URL("./runtime/", import.meta.url);
 const modules = [
-  "browser_runtime.py", "families.py", "lexical.py", "recurring_text.py",
-  "report.py", "semantic.py", "transcript_import.py",
+  "__init__.py", "browser_runtime.py", "families.py", "lexical.py",
+  "report.py", "semantic.py", "text.py", "transcript_import.py",
 ];
 let engine;
 let queue = Promise.resolve();
@@ -19,16 +19,17 @@ async function loadEngine() {
   const python = await loadPyodide({ indexURL: runtime.href });
   const wheel = new URL("snowballstemmer-3.0.1-py3-none-any.whl", runtime);
   python.FS.mkdir("/catchphrase");
+  python.FS.mkdir("/catchphrase/catchphrase");
   await Promise.all([
     python.loadPackage(["numpy", "zstandard"]),
     readAsset(wheel).then((bytes) => python.unpackArchive(bytes, "zip", { extractDir: "/catchphrase" })),
     ...modules.map(async (name) => {
       const bytes = await readAsset(new URL(`./python/${name}`, import.meta.url));
-      python.FS.writeFile(`/catchphrase/${name}`, new Uint8Array(bytes));
+      python.FS.writeFile(`/catchphrase/catchphrase/${name}`, new Uint8Array(bytes));
     }),
   ]);
   python.runPython("import sys\nsys.path.insert(0, '/catchphrase')");
-  return python.pyimport("browser_runtime");
+  return python.pyimport("catchphrase.browser_runtime");
 }
 
 async function handle({ id, path, body }) {

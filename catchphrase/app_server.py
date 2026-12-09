@@ -10,10 +10,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
 
-from report import build_report, matching_settings, source_excerpt
-from transcript_import import inspect_upload
+from .report import build_report, matching_settings, source_excerpt
+from .transcript_import import inspect_upload
 
-APP_DIR = Path(__file__).resolve().parent
+APP_DIR = Path(__file__).resolve().parent.parent / "web"
 MAX_REQUEST_BYTES = 16 * 1024 * 1024
 PROGRESS_TYPE = "application/x-ndjson"
 ASSETS = {

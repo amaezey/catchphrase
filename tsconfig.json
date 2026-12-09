@@ -8,9 +8,9 @@
     "moduleDetection": "force"
   },
   "include": [
-    "*.js",
-    "*.mjs",
+    "web/**/*.js",
+    "web/**/*.mjs",
     "scripts/**/*.mjs",
-    "browser/**/*.mjs"
+    "tests/**/*.mjs"
   ]
 }

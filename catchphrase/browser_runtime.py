@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 
-from report import (
+from .report import (
     distinctive_phrases,
     match_passages,
     read_sources,
@@ -12,7 +12,7 @@ from report import (
     report_results,
     source_excerpt,
 )
-from transcript_import import inspect_upload
+from .transcript_import import inspect_upload
 
 
 def inspect(body):

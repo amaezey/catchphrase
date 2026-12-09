@@ -2,6 +2,7 @@
 
 import math
 import re
+import unicodedata
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Callable
@@ -9,11 +10,18 @@ from dataclasses import dataclass
 from itertools import accumulate, islice
 from pathlib import Path
 
-from families import group_families
-from lexical import Position, Token, index_tokens, iter_spans
-from recurring_text import DEFAULT_MODEL, segment
-from semantic import WORD, embed_passages, index_passages, iter_pairs, sentence_spans
-from transcript_import import inspect_source
+from .families import group_families
+from .lexical import Position, Token, index_tokens, iter_spans
+from .semantic import (
+    DEFAULT_MODEL,
+    WORD,
+    embed_passages,
+    index_passages,
+    iter_pairs,
+    sentence_spans,
+)
+from .text import segment
+from .transcript_import import inspect_source
 
 EXAMPLE_LIMIT = 12
 CONTEXT_CHARS = 100
@@ -323,6 +331,9 @@ FUNCTION_WORDS = OPEN_ENDS | frozenset(
         "damn",
     ]
 )
+CHAT_REACTIONS = re.compile(
+    r"l+(?:o+l+)+|(?:ha){2,}h?|(?:he){2,}h?|lmao|lmfao|rofl(?:mao)?"
+)
 MIN_BIGRAM_COUPLING = 0.25
 MIN_BIGRAM_REVERSE_COUPLING = 0.15
 RARE_WORD_COUPLING = 0.90
@@ -509,6 +520,18 @@ def content_words(text, tokens):
     ]
 
 
+def include_word(text: str, token: Token) -> bool:
+    _, left, right = token
+    surface = (
+        unicodedata.normalize("NFKC", text[left:right]).casefold().replace("’", "'")
+    )
+    return (
+        surface not in FUNCTION_WORDS
+        and any(letter.isalpha() for letter in surface)
+        and not CHAT_REACTIONS.fullmatch(surface)
+    )
+
+
 def short_contexts(token_units, refs, width):
     contexts = []
     for unit, start in refs:
@@ -584,6 +607,12 @@ def distinctive_phrases(records):
         word_count = width
         if word_offsets is not None:
             word_count = word_offsets[start + width] - word_offsets[start]
+        if word_count == 1:
+            positions = [
+                (unit, start)
+                for unit, start in positions
+                if include_word(sentences[unit][2], token_units[unit][start])
+            ]
         refs = non_overlapping(positions, width)
         if len(refs) < PHRASE_MIN_OCCURRENCES:
             continue

@@ -1,53 +1,96 @@
 # Catchphrase
 
-Catchphrase finds words, phrases and ideas you repeat in AI chats. A script separates your messages from agent replies and searches what you said.
-
-Open [Catchphrase](https://billiemaekennedy.com/catchphrase) in your browser.
+Catchphrase finds repeated words, phrases, and ideas in AI chats and plain text. For supported chat exports, it searches your messages and skips AI replies.
 
 ## Privacy
 
-The website processes files and pasted text in your browser. Your files and text stay on your device.
+- Your transcripts, pasted text, and results stay on your device.
+- The website runs the analysis in your browser.
+- For passage matching, the browser downloads about 90 MB of model files from Hugging Face when needed.
+- Hugging Face receives ordinary connection information, including your IP address. [Hugging Face privacy policy](https://huggingface.co/privacy)
 
-The first search downloads about 90 MB of model weights.
+## Use Catchphrase
 
-## How it works
+### Website
 
-1. The script checks the file structure and speaker fields to identify supported transcript formats. By default, it searches only user messages and skips agent replies. It searches plain files and pasted text in full.
-2. A word or phrase needs at least two separate occurrences across the inputs. Catchphrases need two or more words apart from common connectors, pronouns and filler. Short phrases need varied surroundings, and two-word phrases must often occur as a pair. The script can match different English word endings and some spelling variants.
-3. The passage search starts from sentences or lines of at least eight words, including three distinct content words. Long excerpts use windows of up to 64 words with 18 words of overlap. MiniLM encodes each passage as a vector. Every pair in a group needs a cosine similarity score of at least 0.70. A group needs two different word sequences at separate, non-overlapping locations.
+[Catchphrase](https://billiemaekennedy.com/catchphrase)
 
-## Run on your computer
+### Local setup
 
-On macOS, open `Recurring Text.command` in Finder. The launcher opens the app in your browser. Paste text or choose files, then select **Find catchphrases**. The report opens in the same page.
+- Download or clone this repository.
+- [Install uv](https://docs.astral.sh/uv/getting-started/installation/).
+- The first launch may download Python 3.13 and dependencies.
+- Passage matching may download model files.
 
-Analysis runs on your computer. The first run may download model files. Close the launcher's Terminal window when you finish.
+### Command line
 
-You can also open the app from this directory.
+- From the repository folder, replace `notes.txt` with your file path and `notes-results` with a new folder name.
+
+```sh
+uv run --locked --script recurring_text.py notes.txt --output notes-results
+```
+
+- Look in `notes-results/` for `summary.json` and the full JSONL results.
+- Use UTF-8 text, JSONL, or NDJSON. Extract the messages you want to search from chat exports first.
+- Pass two or more file paths to search them together. Use `-` for standard input.
+- JSONL needs one object per line with a `text` field. Use `--text-key` to choose another field.
+- For piped JSONL, add `--input-format jsonl`.
+
+#### Command-line flags
+
+- Add flags to the command above. Run `uv run --locked --script recurring_text.py --help` for the full list.
+- `--mode lexical` searches for repeated wording and skips passage matching.
+- `--unit sentence` or `--unit paragraph` sets the boundaries for wording matches. The default is one unit per file or JSONL record.
+- `--min-words`, `--max-words`, and `--min-phrase-occurrences` set phrase length and frequency.
+- `--stem-language` changes how word endings match. Use `none` to turn stemming off.
+- `--typo-edits 0` turns off spelling variants.
+- `--semantic-threshold` sets the cutoff for passage pairs. The default is 0.70.
+- `--model`, `--window-words`, and `--overlap-words` choose the model and passage window.
+
+#### Output files
+
+- `summary.json` holds counts, highlights, settings, and hashes. `--preview` sets the number of highlights.
+- `exact.jsonl` and `normalized.jsonl` list repeats with original text and offsets. Counts include overlaps.
+- `semantic_families.jsonl` lists passage groups. `semantic_pairs.jsonl` lists pairs that meet the threshold, including exact repeats.
+- `passages.jsonl` and `units.jsonl` map matches back to the input. Offsets are zero-based and exclude the end position. Record numbers for JSONL are line numbers.
+- `--model-path` and `--local-files-only` let you reuse the same model files. Scores near the cutoff can vary across hardware.
+
+### Local browser interface
+
+- The local interface runs in your browser. It uses a server on your computer.
+- On macOS, the launcher is [`Recurring Text.command`](Recurring%20Text.command) at the top of the downloaded repository.
+- To launch from the terminal, run this from the repository folder.
 
 ```sh
 uv run --locked --script recurring_text.py --app
 ```
 
-## Upload a transcript
+- Close the launcher's Terminal window to stop the local server.
 
-Each file row shows the detected format and the counts of kept and skipped messages. Use the format picker to change how the script reads a file.
+## Transcript uploads
 
-| Source | File to choose |
-|---|---|
-| Claude account export | The archive that contains `conversations.json`, or that JSON file on its own |
-| Claude Code | A session JSONL log |
-| Codex | A rollout in JSONL or `.jsonl.zst` format. Compressed rollouts use `zstd` on your computer. |
-| T3 | A JSON or JSONL message export that includes both `role` and `createdBy`, directly or in the message payload |
-| Antigravity Desktop | A `transcript_full.jsonl` file from a direct session |
-| Other sources | JSON or JSONL with speaker roles, or text with lines such as `User:` and `Assistant:` |
+- The website and local browser interface can identify speaker roles. The file list shows what goes into the search.
+- Use **Read all text** where available to include all speakers. Pasted text goes into the search as written.
+- For a **Claude account export**, choose the ZIP with one `conversations.json` or that JSON file on its own.
+- For **Claude Code**, choose a session JSONL file.
+- For **Codex**, choose a rollout in JSONL or `.jsonl.zst`.
+- For **T3**, choose a JSON or JSONL message export with `role` and `createdBy` on each message or in its payload.
+- For **Antigravity Desktop**, choose `transcript_full.jsonl` from a direct session and confirm the format. For a session via T3, choose the T3 message export with author fields.
+- Other inputs include plain text, Markdown, JSON or JSONL with speaker roles, and text with labels such as `User:` and `Assistant:`.
+- The input cap is 16 MiB after encoding. The cap for an unpacked file is 64 MiB.
+- The website opens `.zst` files in the browser. For the local interface, install `zstd` or decompress the file first.
 
-Choose a format from the upload row when prompted. Antigravity Desktop and T3's Antigravity bridge use the same log structure. Confirm a direct session for a desktop upload. For T3 sessions, use a T3 export with author fields. The app keeps all ordinary text you paste. In a text file without speaker labels, the app keeps the full text.
+## How matching works in the browser
 
-The file and text limit is 16 MiB, including any encoding for archives. A decompressed transcript can be up to 64 MiB. For T3, choose a scoped message export. The full application database uses a separate storage format.
+- The web interface uses fixed matching settings. The command-line flags apply to searches run from the terminal.
+- Words and phrases need two separate occurrences. The Words tab skips common grammar words and chat reactions such as `lol`.
+- Catchphrases need two content words. The app checks the surroundings of short phrases and allows some spelling and word-ending variations.
+- The app compares sentences or lines of at least eight words with three distinct content words. Long passages use windows of up to 64 words with 18 words of overlap.
+- MiniLM compares passages by meaning. Each pair in a group needs a cosine similarity score of at least 0.70. A group needs two wordings at separate locations.
 
-## Develop
+## Development
 
-Install the pinned runtimes with Mise. Run the setup commands from the project folder.
+- Install the pinned runtimes with Mise. Run these commands from the repository folder.
 
 ```sh
 npm ci
@@ -56,49 +99,14 @@ uv sync --locked --script recurring_text.py
 git config core.hooksPath .githooks
 ```
 
-Run `npm run dev` for the desktop version at `http://127.0.0.1:52515`. Run `npm run build:web` to build the browser version in `dist/web`.
+- `npm run dev` starts the local interface at `http://127.0.0.1:52515`.
+- `npm run build:web` builds the website version in `dist/web`.
+- Before pushing, run `npm test`, `npm run typecheck`, `npm run lint`, and `npm run lint:prose`.
 
-Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run lint:prose` before pushing. The [upload samples](test-uploads.md) use invented text.
+### Repository layout
 
-## Run the analysis from the terminal
-
-Use `uv` with Python 3.13. Run this command from the tool directory. Choose a new folder for each run.
-
-```sh
-uv run --locked --script recurring_text.py notes.txt --output notes-results
-```
-
-Pass two or more files to analyze them together. Files ending in `.jsonl` or `.ndjson` use one JSON object per line. Each object needs a string in the `text` field. For a different field, pass `--text-key` with its name.
-
-```sh
-uv run --locked --script recurring_text.py essay.txt chats.jsonl \
-  --output combined-results
-```
-
-Use `-` to read standard input. For JSONL from standard input or a file with a different extension, set `--input-format jsonl`. Export transcripts to plain text or JSONL before running this tool. Pick the speaker's messages you want to analyze when preparing the export.
-
-## Search settings
-
-- **Units.** A text file or JSONL record is one unit by default. Repeats can occur within or across units. Use `--unit sentence` or `--unit paragraph` to keep wording matches inside those boundaries.
-- **Wording.** The exact pass folds case and normalizes Unicode. The normalized pass also stems inflections and learns typo candidates from the input. To merge a typo, the tool looks for a close spelling that occurs at least twice as often and shares an initial letter and a neighboring word. If the best matches tie, it keeps the original. Use `--stem-language` to choose a supported language or `none`, and `--typo-edits 0` to turn typo matching off. Set `--min-words`, `--max-words`, or `--min-phrase-occurrences` as needed. The search has no default limit on phrase length.
-- **Meaning.** The tool makes passages from sentences and overlapping windows. Every pair of distinct passages gets a similarity score. Each pair of wordings in a candidate family must meet the threshold. Groups use an actual passage as their label. Similarity can group related topics or opposite claims, so check the source passages before treating a family as one idea.
-- **Model.** The default model works best on English. Choose a different FastEmbed model with `--model`. The first model run may download weights. Embedding and scoring run locally. Set `--window-words` and `--overlap-words` to suit the model's token limit. Use `--mode lexical` to skip the model. For scripts without spaces between words, supply pre-segmented text when you need word-level matches.
-
-Use `--help` for all settings. Semantic scoring takes more time as the number of distinct passages grows. The tool scores in blocks and keeps the pairs at or above the threshold. Lowering the threshold can increase the number of pairs it keeps.
-
-## Read the results
-
-| File | Contents |
-|---|---|
-| `summary.json` | Counts, highlights, settings, and input and code hashes. `--preview` sets the number of highlights and leaves the full results intact. |
-| `exact.jsonl`, `normalized.jsonl` | Every repeated phrase at the selected settings, with original forms and offsets. Counts include overlapping occurrences. |
-| `semantic_families.jsonl` | Candidate groups, representative passages, and non-overlapping evidence spans. |
-| `semantic_pairs.jsonl` | Every qualifying pair, including distinct pairs that the grouping leaves apart. A pair with the same ID on both sides records a repeat at two separate locations. |
-| `passages.jsonl` | Passage IDs, passage text, and source spans. |
-| `units.jsonl` | Source file index, record number, and offsets for each unit. JSONL record numbers are physical line numbers. |
-
-Each match uses zero-based character offsets into its unit. The end offset is exclusive. Add the unit's `start` offset to locate the match in the original file text or decoded JSONL field. Escapes in the raw JSONL line can change its byte positions.
-
-## Reproduce a run
-
-Keep the original inputs, this tool and its lockfile, and the files for the embedding model you used. Set `--model-path` to that model's local directory and add `--local-files-only` to run without fetching weights. The summary records hashes for an explicitly supplied model directory. Keep the same model, scan settings, and software environment when comparing runs. Scores close to the threshold can vary across hardware.
+- [`catchphrase/`](catchphrase/) holds the Python analysis, transcript readers, and local server.
+- [`web/`](web/) holds the interface and browser worker.
+- [`tests/`](tests/) holds automated tests and [invented upload samples](tests/fixtures/uploads/).
+- [`scripts/`](scripts/) holds build and check scripts.
+- [`licenses/`](licenses/) holds third-party notices.

@@ -6,9 +6,9 @@ from unittest.mock import patch
 
 import numpy as np
 
-from families import group_families
-from lexical import iter_repeats
-from report import (
+from catchphrase.families import group_families
+from catchphrase.lexical import iter_repeats
+from catchphrase.report import (
     build_report,
     distinctive_phrases,
     match_passages,
@@ -16,7 +16,7 @@ from report import (
     report_passages,
     source_excerpt,
 )
-from semantic import iter_pairs, prepare_passages
+from catchphrase.semantic import iter_pairs, prepare_passages
 
 
 def phrases(texts, normalization="exact", **options):
@@ -32,6 +32,20 @@ def phrases(texts, normalization="exact", **options):
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_report_word_results_omit_grammar_words_and_chat_reactions(self):
+        text = (
+            "And. ＡＮＤ. To. to. A. a. We. we. It. it. "
+            "LOLol. lolol. HaHa. hahaha. "
+            "Sprocket. sprockets. Golang. Golang."
+        )
+        sources = [{"name": "chat.txt", "text": text}]
+        report = distinctive_phrases(read_sources(sources))
+        self.assertEqual(
+            {row["label"].casefold(): row["count"] for row in report},
+            {"sprocket": 2, "golang": 2},
+        )
+        self.assertIn("and", phrases([text], minimum_words=1))
+
     def test_catchphrases_require_distinctive_wording_and_boundaries(self):
         messages = [
             "Look at the meter. Are you serious? Try again. Check the brass compass before leaving. Review levels, restore power safely.",
@@ -74,7 +88,7 @@ class DiscoveryTests(unittest.TestCase):
                 ),
             },
         ]
-        with patch("report.related_ideas", return_value=([], 0)):
+        with patch("catchphrase.report.related_ideas", return_value=([], 0)):
             report = build_report(sources)
         self.assertEqual(report["words_analyzed"], 8)
         self.assertEqual(report["units"], 3)
