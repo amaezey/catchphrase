@@ -8,7 +8,14 @@ import numpy as np
 
 from families import group_families
 from lexical import iter_repeats
-from report import build_report, distinctive_phrases, read_sources, source_excerpt
+from report import (
+    build_report,
+    distinctive_phrases,
+    match_passages,
+    read_sources,
+    report_passages,
+    source_excerpt,
+)
 from semantic import iter_pairs, prepare_passages
 
 
@@ -162,6 +169,66 @@ class DiscoveryTests(unittest.TestCase):
                 [(pair["left"], pair["right"]) for pair in pairs],
                 [(ids["Pepper the broth."], ids["Bring the broth to a boil."])],
             )
+
+    def test_report_passages_skip_fragments_and_keep_sentence_offsets(self):
+        sentence = "“Keep the signed delivery receipt filed with the original invoice.”"
+        second = "Document any missing items in the notes before closing the audit."
+        source = {
+            "name": "notes.md",
+            "text": f"About the receipt. This is the one of the two.\n- {sentence} {second}",
+        }
+        records = read_sources([source])
+        passages = report_passages(records)
+        self.assertEqual([passage["text"] for passage in passages], [sentence, second])
+        for passage in passages:
+            (ref,) = passage["occurrences"]
+            self.assertEqual(source["text"][ref["start"] : ref["end"]], passage["text"])
+
+    def test_report_passages_window_long_lines_without_counting_overlaps(self):
+        words = [f"section{index}" for index in range(70)]
+        excerpts = [" ".join(words[:64]), " ".join(words[46:])]
+        records = read_sources([{"name": "long.txt", "text": " ".join(words)}])
+        passages = report_passages(records)
+        self.assertEqual([passage["text"] for passage in passages], excerpts)
+        vectors = np.ones((len(passages), 1), dtype=np.float32)
+        self.assertEqual(match_passages(records, passages, vectors), ([], 1))
+
+        repeated = read_sources(
+            [
+                {"name": "long.txt", "text": " ".join(words)},
+                {"name": "repeat.txt", "text": excerpts[0]},
+            ]
+        )
+        self.assertEqual(
+            match_passages(repeated, report_passages(repeated), vectors), ([], 1)
+        )
+
+    def test_report_passage_examples_start_with_two_different_wordings(self):
+        first = "Keep the signed delivery receipt filed with the original invoice."
+        punctuated = (
+            "KEEP THE SIGNED DELIVERY RECEIPT, filed with the original invoice!"
+        )
+        reworded = (
+            "Store the proof of delivery alongside the original billing paperwork."
+        )
+        records = read_sources(
+            [
+                {"name": "first.txt", "text": first},
+                {"name": "second.txt", "text": punctuated},
+                {"name": "third.txt", "text": reworded},
+            ]
+        )
+        passages = report_passages(records)
+        vectors = np.ones((len(passages), 1), dtype=np.float32)
+        self.assertEqual(
+            match_passages(records[:2], passages[:2], vectors[:2]), ([], 1)
+        )
+        (group,), comparisons = match_passages(records, passages, vectors)
+        self.assertEqual(comparisons, 3)
+        self.assertEqual(group["count"], 3)
+        self.assertEqual(
+            [example["match"] for example in group["examples"][:2]], [first, reworded]
+        )
 
     def test_exact_passage_repeat_inside_one_document(self):
         passages = prepare_passages(

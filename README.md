@@ -14,7 +14,7 @@ The first search downloads about 90 MB of model weights.
 
 1. The script checks the file structure and speaker fields to identify supported transcript formats. By default, it searches only user messages and skips agent replies. It searches plain files and pasted text in full.
 2. A word or phrase needs at least two separate occurrences across the inputs. Catchphrases need two or more words apart from common connectors, pronouns and filler. Short phrases need varied surroundings, and two-word phrases must often occur as a pair. The script can match different English word endings and some spelling variants.
-3. MiniLM converts each passage into a vector. The script uses cosine similarity to compare passages and groups them when every pair reaches 0.70.
+3. The passage search starts from sentences or lines of at least eight words, including three distinct content words. Long excerpts use windows of up to 64 words with 18 words of overlap. MiniLM encodes each passage as a vector. Every pair in a group needs a cosine similarity score of at least 0.70. A group needs two different word sequences at separate, non-overlapping locations.
 
 ## Run on your computer
 

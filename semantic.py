@@ -1,7 +1,7 @@
 """Score recurring passages and preserve their positions in the input text."""
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from time import monotonic
 from typing import TypedDict
@@ -51,16 +51,31 @@ def prepare_passages(
             "Passage overlap must be nonnegative and smaller than the window."
         )
     stride = window_words - overlap_words
+
+    def spans_for(text: str) -> set[tuple[int, int]]:
+        spans = set(windows(text, 0, len(text), window_words, stride))
+        for start, end in sentence_spans(text, SENTENCE_BREAK):
+            spans.update(windows(text, start, end, window_words, stride))
+        return spans
+
+    return index_passages(texts, spans_for)
+
+
+def sentence_spans(text: str, boundary: re.Pattern[str]) -> Iterator[tuple[int, int]]:
+    start = 0
+    for match in boundary.finditer(text):
+        yield start, match.start()
+        start = match.end()
+    yield start, len(text)
+
+
+def index_passages(
+    texts: list[str], spans_for: Callable[[str], Iterable[tuple[int, int]]]
+) -> list[Passage]:
+    """Index each surface once while retaining its source spans."""
     by_text: dict[str, Passage] = {}
     for unit, text in enumerate(texts):
-        spans = set(windows(text, 0, len(text), window_words, stride))
-        start = 0
-        for boundary in SENTENCE_BREAK.finditer(text):
-            spans.update(windows(text, start, boundary.start(), window_words, stride))
-            start = boundary.end()
-        spans.update(windows(text, start, len(text), window_words, stride))
-
-        for start, end in sorted(spans):
+        for start, end in sorted(set(spans_for(text))):
             surface = " ".join(text[start:end].split())
             if surface not in by_text:
                 by_text[surface] = {

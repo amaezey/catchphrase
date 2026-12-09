@@ -131,16 +131,14 @@
       <div class="report-tools">
         <fieldset class="report-views">
           <legend class="visually-hidden">Result type</legend>
-          <label><input type="radio" name="view" value="phrases" checked><span id="phrases-label">Catchphrases</span></label>
-          <label><input type="radio" name="view" value="words"><span id="words-label">Words</span></label>
-          <label><input type="radio" name="view" value="ideas"><span id="ideas-label">Similar passages</span></label>
+          <label><input type="radio" name="view" value="phrases" checked><span>Catchphrases <span id="phrases-count"></span></span></label>
+          <label><input type="radio" name="view" value="words"><span>Words <span id="words-count"></span></span></label>
+          <label><input type="radio" name="view" value="ideas"><span>Similar passages <span id="ideas-count"></span></span></label>
         </fieldset>
-        <div class="search-group">
-          <label class="filter">
-            <span class="visually-hidden">Search results</span>
-            <input id="filter" type="search" placeholder="Search results">
-          </label>
-        </div>
+        <label class="filter">
+          <span class="visually-hidden">Filter results</span>
+          <input id="filter" type="search" placeholder="Filter results" autocomplete="off" aria-controls="matches">
+        </label>
       </div>
       <p class="visually-hidden" id="result-count" role="status"></p>
       <p class="empty" id="empty" hidden></p>
@@ -151,47 +149,36 @@
     <details class="report-method" id="method-help">
       <summary id="method-heading">How it works</summary>
       <div class="method-body">
-        <div class="method-overview">
-          <section>
-            <h2>Read your messages</h2>
-            <p>A script identifies speakers in supported transcripts and searches only your messages. It searches plain files and pasted text in full.</p>
-          </section>
-          <section>
-            <h2>Find catchphrases</h2>
-            <p>A catchphrase repeats and needs at least two content words, such as nouns or main verbs. Short matches need different surrounding words. Two-word pairs also need to occur together often.</p>
-          </section>
-          <section>
-            <h2>Compare passages</h2>
-            <p>MiniLM turns passages into lists of numbers. The script compares those lists to find passages that express similar ideas in different words.</p>
-          </section>
-        </div>
+        <section class="method-section">
+          <h2>Transcript parsing</h2>
+          <p>File structure identifies supported transcript formats. Author and speaker fields tell the script which messages are yours. The default is to search only your messages in a recognised transcript. Plain files and pasted text are searched in full.</p>
+        </section>
+        <section class="method-section">
+          <h2>Words and catchphrases</h2>
+          <dl class="method-facts">
+            <div><dt>Repeated wording</dt><dd id="method-wording">Words and phrases must recur at separate positions in the included text.</dd></div>
+            <div><dt>Phrase boundaries</dt><dd>Consecutive words within one sentence or clause. Punctuation and line breaks bound candidates. Paths, URLs and hex IDs are skipped.</dd></div>
+            <div><dt>Short phrases</dt><dd>A catchphrase needs at least two content words and cannot end on a connector. Two- and three-word matches with just two content words need at least two different surrounding-word patterns. For those three-word matches, both patterns need a word on each side. From four matches on, the same word on either side can appear in at most 85% of matches.</dd></div>
+            <div><dt>Two-word pairs</dt><dd id="method-pairs">Both words must occur together often enough relative to how often each occurs on its own.</dd></div>
+            <div><dt>Rare-word exception</dt><dd id="method-rare-pairs">A pair can qualify when it accounts for nearly all uses of the rarer word and appears in varied contexts.</dd></div>
+            <div><dt>Word variants</dt><dd>The script normalises Unicode and folds case. It checks spelling variants before applying English Snowball stemming to group inflections such as ‘review’ and ‘reviewing’.</dd></div>
+            <div><dt>Spelling variants</dt><dd>Both forms need at least five letters, the same first letter and a shared neighbour on the same side. The preferred spelling occurs at least twice as often.</dd></div>
+            <div><dt>Spelling edits</dt><dd id="method-typos">A spelling edit inserts, removes or replaces a letter, or swaps two adjacent letters.</dd></div>
+            <div><dt>Choosing a spelling</dt><dd>Fewest edits, then most shared neighbouring words, then highest frequency. A tie keeps the original spelling.</dd></div>
+            <div><dt>Ranking</dt><dd>When a shorter phrase always occurs inside a longer match, the longer match takes precedence. Rarity averages <code>log(1 + total tokens / token frequency)</code> over the match. Phrase scores use squared rarity, <code>log(1 + repeats)</code> and a length boost capped at four words. Word scores use squared rarity and the square root of the repeat count.</dd></div>
+          </dl>
+        </section>
+        <section class="method-section">
+          <h2>Similar passages</h2>
+          <dl class="method-facts">
+            <div><dt>Eligible text</dt><dd id="method-windows">Candidates come from sentences and lines. Long units are split into overlapping excerpts.</dd></div>
+            <div><dt>Embedding model</dt><dd id="method-model">MiniLM encodes each passage as a vector that represents its wording in context.</dd></div>
+            <div><dt>Similarity score</dt><dd id="method-passages">Cosine similarity compares the direction of two passage vectors. A score of 1 means the vectors point in the same direction.</dd></div>
+            <div><dt>Grouping</dt><dd>Grouping starts from the highest-scoring pairs. Groups merge only if every pair across them meets the cutoff. A group needs at least two different word sequences at non-overlapping locations. Changes in case or sentence punctuation alone do not qualify.</dd></div>
+            <div><dt>Examples</dt><dd id="method-quotes">The results show excerpts with links to the original context.</dd></div>
+          </dl>
+        </section>
         <p class="method-privacy"><strong>Privacy</strong> Files and pasted text stay on your device.</p>
-        <details class="method-parameters" id="method-parameters" hidden>
-          <summary>Matching parameters</summary>
-          <div class="method-details">
-            <section>
-              <h2>Words and phrases</h2>
-              <dl>
-                <div><dt>Repeat count</dt><dd id="method-wording"></dd></div>
-                <div><dt>Phrase boundaries</dt><dd>The search stops at commas, sentence endings and line breaks. It skips paths and URLs.</dd></div>
-                <div><dt>Two-word pairs</dt><dd id="method-pairs"></dd></div>
-                <div><dt>Rare-word exception</dt><dd id="method-rare-pairs"></dd></div>
-                <div><dt>Word variants</dt><dd>English endings can match, such as ‘review’ and ‘reviewing’. Spelling variants share a first letter and a word directly before or after both forms. Both forms need at least five letters. The preferred spelling occurs at least twice as often.</dd></div>
-                <div><dt>Spelling edits</dt><dd id="method-typos"></dd></div>
-                <div><dt>Choosing a spelling</dt><dd>Fewest edits, then most shared neighbouring words, then highest frequency. A tie keeps the original spelling.</dd></div>
-              </dl>
-            </section>
-            <section>
-              <h2>Similar passages</h2>
-              <dl>
-                <div><dt>Passage size</dt><dd id="method-windows"></dd></div>
-                <div><dt>Grouping</dt><dd id="method-passages"></dd></div>
-                <div><dt>Passage model</dt><dd id="method-model"></dd></div>
-                <div><dt>Quotes in each result</dt><dd id="method-quotes"></dd></div>
-              </dl>
-            </section>
-          </div>
-        </details>
       </div>
     </details>
     <footer class="app-footer" hidden>

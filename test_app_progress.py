@@ -27,7 +27,14 @@ class ReportProgressTests(unittest.TestCase):
                 np.ones(2, dtype=np.float32) for _ in texts
             )
             handler.send_report(
-                [{"name": "sample.txt", "text": "First shadow. Second shadow."}]
+                [
+                    {
+                        "name": "sample.txt",
+                        "text": "The first shadow falls across the empty courtyard at noon. "
+                        "The second shadow reaches the top of the garden wall. "
+                        "The third shadow disappears when the sun drops below the roof.",
+                    }
+                ]
             )
 
         *updates, final = [

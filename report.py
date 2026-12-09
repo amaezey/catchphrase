@@ -12,7 +12,7 @@ from pathlib import Path
 from families import group_families
 from lexical import Position, Token, index_tokens, iter_spans
 from recurring_text import DEFAULT_MODEL, segment
-from semantic import WORD, embed_passages, iter_pairs, prepare_passages
+from semantic import WORD, embed_passages, index_passages, iter_pairs, sentence_spans
 from transcript_import import inspect_source
 
 EXAMPLE_LIMIT = 12
@@ -22,8 +22,15 @@ SIMILARITY_THRESHOLD = 0.70
 PHRASE_MIN_OCCURRENCES = 2
 STEMMING_LANGUAGE = "english"
 TYPO_EDITS = 1
+PASSAGE_MIN_WORDS = 8
+PASSAGE_MIN_CONTENT_WORDS = 3
 PASSAGE_WORDS = 64
 PASSAGE_OVERLAP_WORDS = 18
+PASSAGE_TERM = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
+PASSAGE_BREAK = re.compile(
+    r"(?<=[.!?])\s+|(?<=[.!?][\"'”’)\]])\s+|(?<=[。！？])|[\r\n]+"
+)
+PASSAGE_PREFIX = re.compile(r"[ \t]*(?:(?:>|[-*+]|\d+[.)])[ \t]+)*")
 PHRASE_BREAK = re.compile(
     r"(?<!\w)(?:https?://|file://|~/|/)[^\s<>\"']+"
     r"|(?<!\w)#[\da-f]{3,8}\b(?![\w-])"
@@ -429,11 +436,11 @@ def source_excerpt(entry, reference):
     return excerpt(record, start, end, SOURCE_CONTEXT_CHARS)
 
 
-def best_examples(records, refs):
+def best_examples(records, refs, *, wording_key=str):
     # Show one of each wording first, then widen the sample across sources.
     first_wordings, first_sources = {}, {}
     for index, ref in enumerate(refs):
-        first_wordings.setdefault(quote(records, ref), index)
+        first_wordings.setdefault(wording_key(quote(records, ref)), index)
         first_sources.setdefault(records[ref["unit"]].source, index)
     indices = dict.fromkeys((*first_wordings.values(), *first_sources.values()))
     chosen = list(indices)[:EXAMPLE_LIMIT]
@@ -443,7 +450,7 @@ def best_examples(records, refs):
     return [example(records, refs[i]) for i in chosen]
 
 
-def pattern(records, refs, variants, label=None):
+def pattern(records, refs, variants, label=None, *, wording_key=str):
     source_ids = sorted({records[r["unit"]].source for r in refs})
     return {
         "label": label or variants[0],
@@ -451,7 +458,7 @@ def pattern(records, refs, variants, label=None):
         "source_count": len(source_ids),
         "source_ids": source_ids,
         "variants": variants,
-        "examples": best_examples(records, refs),
+        "examples": best_examples(records, refs, wording_key=wording_key),
     }
 
 
@@ -641,25 +648,50 @@ def distinctive_phrases(records):
     return [item for _, item in ranked]
 
 
+def report_passage_spans(text):
+    stride = PASSAGE_WORDS - PASSAGE_OVERLAP_WORDS
+    for start, end in sentence_spans(text, PASSAGE_BREAK):
+        start = PASSAGE_PREFIX.match(text, start, end).end()
+        end = start + len(text[start:end].rstrip())
+        words = list(PASSAGE_TERM.finditer(text, start, end))
+        for first in range(0, len(words), stride):
+            stop = min(first + PASSAGE_WORDS, len(words))
+            if stop - first < PASSAGE_MIN_WORDS:
+                break
+            tokens = [
+                (word.group().casefold().replace("’", "'"), word.start(), word.end())
+                for word in words[first:stop]
+            ]
+            if len(set(content_words(text, tokens))) >= PASSAGE_MIN_CONTENT_WORDS:
+                left = words[first].start() if first else start
+                right = end if stop == len(words) else words[stop - 1].end()
+                yield left, right
+            if stop == len(words):
+                break
+
+
 def report_passages(records):
-    return prepare_passages(
-        [record.text for record in records],
-        window_words=PASSAGE_WORDS,
-        overlap_words=PASSAGE_OVERLAP_WORDS,
-    )
+    return index_passages([record.text for record in records], report_passage_spans)
+
+
+def passage_wording(text):
+    return tuple(PASSAGE_TERM.findall(text.casefold().replace("’", "'")))
 
 
 def match_passages(records, passages, vectors):
     edges = iter_pairs(passages, vectors, threshold=SIMILARITY_THRESHOLD)
     ranked = []
     for group in group_families(passages, edges):
+        refs = group["occurrences"]
+        if len({passage_wording(quote(records, ref)) for ref in refs}) < 2:
+            continue
         representative = passages[group["representative"]]["text"]
         forms = dict.fromkeys(
             [representative, *(passages[i]["text"] for i in group["members"])]
         )
-        if len({form.casefold() for form in forms}) < 2:
-            continue
-        item = pattern(records, group["occurrences"], list(forms), representative)
+        item = pattern(
+            records, refs, list(forms), representative, wording_key=passage_wording
+        )
         ranked.append((group["minimum_pair_similarity"], item))
     ranked.sort(
         key=lambda pair: (-pair[1]["count"], -pair[0], pair[1]["label"].casefold())
@@ -701,6 +733,8 @@ def matching_settings():
         "bigram_rare_word_share": RARE_WORD_COUPLING,
         "stemming_language": STEMMING_LANGUAGE,
         "typo_edits": TYPO_EDITS,
+        "passage_min_words": PASSAGE_MIN_WORDS,
+        "passage_min_content_words": PASSAGE_MIN_CONTENT_WORDS,
         "passage_words": PASSAGE_WORDS,
         "passage_overlap_words": PASSAGE_OVERLAP_WORDS,
         "passage_model": DEFAULT_MODEL,

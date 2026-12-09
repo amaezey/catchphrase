@@ -700,14 +700,13 @@ async function loadMatchingParameters() {
     const percent = (share) => `${Math.round(share * 100)}%`;
     byId("method-pairs").textContent = `The pair needs two distinct contexts with words on both sides. It must account for at least ${percent(settings.bigram_rarer_word_share)} of uses of the rarer word and ${percent(settings.bigram_commoner_word_share)} of uses of the other word.`;
     byId("method-rare-pairs").textContent = `A pair can also qualify at ${percent(settings.bigram_rare_word_share)} of uses of the rarer word. It still needs different surrounding words, and fewer than half its uses can stand alone.`;
-    byId("method-passages").textContent = `Every pair needs a cosine similarity score of ${settings.similarity_threshold.toFixed(2)} or higher on a scale that tops out at 1. Each group needs two different wordings and two separate excerpts.`;
+    byId("method-passages").textContent = `Cosine similarity compares the direction of two vectors. Passages need a score of ${settings.similarity_threshold.toFixed(2)} or higher, where 1 means the vectors point in the same direction. Related passages can score highly even if they disagree.`;
     byId("method-typos").textContent = `Up to ${count(settings.typo_edits, "edit")} per word. Add, remove or replace a letter, or swap two adjacent letters.`;
-    byId("method-windows").textContent = `Up to ${count(settings.passage_words, "word")}, with ${count(settings.passage_overlap_words, "word")} of overlap between sections of long text.`;
-    byId("method-model").textContent = settings.passage_model;
-    byId("method-quotes").textContent = `Up to ${settings.example_limit} per result`;
-    byId("method-parameters").hidden = false;
+    byId("method-windows").textContent = `Candidates come from sentences or lines and need at least ${count(settings.passage_min_words, "word")}, including ${count(settings.passage_min_content_words, "distinct content word")}. Excerpts run up to ${count(settings.passage_words, "word")}. Longer units use windows with ${count(settings.passage_overlap_words, "word")} of overlap.`;
+    byId("method-model").textContent = `${settings.passage_model} averages the token embeddings within each passage and normalizes the resulting 384-dimensional vector.`;
+    byId("method-quotes").textContent = `Up to ${count(settings.example_limit, "excerpt")} per result, with links to the source context.`;
   } catch {
-    // The overview is also available without the parameter values.
+    // Keep the static method visible if settings are unavailable.
   }
 }
 
@@ -826,9 +825,43 @@ function match(record) {
   return details;
 }
 
+function passageQuote(example) {
+  const quote = element("div", "passage-quote");
+  quote.append(element("q", "", example.match.trim()), sourceCitation(example));
+  return quote;
+}
+
+function passageMatch(record) {
+  const group = element("article", "passage-match");
+  const countLabel = count(record.count, "passage");
+  const inputs = result.sources > 1 ? ` · ${count(record.source_count, "input")}` : "";
+  const comparison = element("div", "passage-pair");
+  comparison.append(...record.examples.slice(0, 2).map(passageQuote));
+  group.append(element("h2", "passage-count", `${countLabel}${inputs}`), comparison);
+
+  if (record.examples.length > 2) {
+    const more = element("details", "passage-more");
+    const examples = element("div", "passage-pair");
+    const additional = record.examples.slice(2);
+    more.append(element("summary", "", `${count(additional.length, "more passage")}`));
+    more.addEventListener("toggle", () => {
+      if (more.open && !examples.childElementCount) {
+        examples.append(...additional.map(passageQuote));
+        more.append(examples);
+      }
+    });
+    group.append(more);
+  }
+  if (record.examples.length < record.count) {
+    group.append(element("p", "passage-shown", `${numbers.format(record.examples.length)} of ${countLabel} shown`));
+  }
+  return group;
+}
+
 function moreMatches(focusFirst = false) {
   const start = matches.childElementCount;
-  const next = filtered.slice(start, start + pageSize).map(match);
+  const render = views.find((radio) => radio.checked).value === "ideas" ? passageMatch : match;
+  const next = filtered.slice(start, start + pageSize).map(render);
   matches.append(...next);
   const shown = matches.childElementCount;
   const remaining = filtered.length - shown;
@@ -839,7 +872,7 @@ function moreMatches(focusFirst = false) {
       : count(filtered.length, "match", "matches")
     : byId("empty").textContent;
   if (resultCount.textContent !== message) resultCount.textContent = message;
-  if (focusFirst) next[0]?.querySelector("summary")?.focus();
+  if (focusFirst) next[0]?.querySelector("summary, a")?.focus();
 }
 
 function normalize(text) {
@@ -859,13 +892,13 @@ function renderView() {
     const rows = query
       ? result[value].filter((row) => matchesQuery(row, query))
       : result[value];
-    byId(`${value}-label`).textContent = `${viewNames[value]} (${numbers.format(rows.length)})`;
+    byId(`${value}-count`).textContent = `(${numbers.format(rows.length)})`;
     if (value === view) filtered = rows;
   }
   const empty = byId("empty");
   empty.hidden = filtered.length > 0;
   const absence = query
-    ? `No matching ${viewNames[view].toLowerCase()}`
+    ? `No ${viewNames[view].toLowerCase()} match your filter`
     : `No ${viewNames[view].toLowerCase()} found`;
   empty.textContent = `${absence}.`;
   matches.replaceChildren();
@@ -966,6 +999,10 @@ function renderReport(data, sources, isSample) {
     ideas: data.ideas,
     runSources: sources.map((source) => ({ ...source })),
   };
+  for (const { value } of views) {
+    const total = numbers.format(result[value].length);
+    byId(`${value}-count`).style.minInlineSize = `${total.length + 1}ch`;
+  }
   reportVersion = inputVersion;
   filter.value = "";
   const firstView = views.find(({ value }) => result[value].length) ?? views[0];
