@@ -41,9 +41,7 @@ await mkdir(downloads, { recursive: true });
 const html = (await readFile(join(root, "app.html"), "utf8"))
   .replace('<html lang="en">', '<html lang="en" data-processing="browser">')
   .replace('<footer class="app-footer" hidden>', '<footer class="app-footer">')
-  .replace(/(href|src)="\/(app\.(?:css|js)|vendor\/[^"]+)"/gu, '$1="./$2"')
-  .replace("Stays on your device.", "Stays in your browser.")
-  .replace("Files and pasted text stay on your device.", "Analysis runs in your browser. Files and pasted text stay on your device.");
+  .replace(/(href|src)="\/(app\.(?:css|js)|vendor\/[^"]+)"/gu, '$1="./$2"');
 await writeFile(join(output, "app.html"), html);
 
 const requirements = execFileSync("uv", ["export", "--locked", "--script", "recurring_text.py", "--no-header"], { cwd: root });

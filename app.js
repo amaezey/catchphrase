@@ -8,6 +8,8 @@ const files = byId("files");
 const chooseFiles = byId("choose-files");
 const fileHelpToggle = byId("file-help-toggle");
 const fileHelpContent = byId("file-help-content");
+const methodToggle = byId("method-toggle");
+const methodHelp = byId("method-help");
 const filePanel = byId("file-panel");
 const fileAttention = byId("file-attention");
 const fileList = byId("file-list");
@@ -145,6 +147,7 @@ function updateInputs() {
   sample.disabled = pending || reading;
   textInput.disabled = pending;
   chooseFiles.disabled = pending || reading;
+  byId("choose-files-label").textContent = uploads.length ? "Add more files" : "Choose files";
   clearFiles.hidden = uploads.length < 2;
   clearFiles.disabled = pending || reading;
   backToResults.disabled = pending || reading;
@@ -201,6 +204,10 @@ async function resolveUpload(upload, format) {
   target?.focus({ preventScroll: true });
 }
 
+function formatName(value, label) {
+  return value === "prepared" ? "JSON text entries" : label;
+}
+
 function formatPicker(upload, descriptionIds) {
   const { options, status: state, format, formatOverride } = upload.inspection;
   if (options.length === 1 && state === "choose") {
@@ -223,7 +230,8 @@ function formatPicker(upload, descriptionIds) {
     control.append(placeholder);
   }
   for (const option of options) {
-    const choice = element("option", "", option.label);
+    const label = option.value === "text" ? "Read all text" : formatName(option.value, option.label);
+    const choice = element("option", "", label);
     choice.value = option.value;
     control.append(choice);
   }
@@ -262,30 +270,40 @@ function fileStatus(inspection) {
   const help = inspection.format === "text"
     ? "All text, including any speaker labels or metadata"
     : inspection.format === "prepared"
-      ? "The export’s text fields are included"
+      ? "Text fields and strings from the JSON file are included"
       : "Only user messages are included";
   return { kind: "ready", label: "Included", help };
 }
 
-function fileDetail(inspection, showFormat = true) {
+function detectedFormatNames(inspection) {
+  return (inspection.detected ?? []).map(({ value, label }) => formatName(value, label)).join(" and ");
+}
+
+function fileSearchScope(inspection) {
+  if (!inspection.kept) return "No usable text";
+  const skipped = inspection.skipped ? ` · ${numbers.format(inspection.skipped)} skipped` : "";
+  if (inspection.format === "text") return "All text and speakers";
+  if (inspection.format === "prepared") return `Text from ${count(inspection.kept, "entry", "entries")}${skipped}`;
+  return `${count(inspection.kept, "user message")} only${skipped}`;
+}
+
+function changedFormat(inspection) {
+  const detected = inspection.detected ?? [];
+  return inspection.formatOverride && detected.length
+    && (detected.length > 1 || detected[0].value !== inspection.format);
+}
+
+function fileDetail(inspection) {
   if (inspection.status === "checking") return "Checking…";
   if (inspection.status === "error") return (inspection.message || "File could not be read").replace(/\.+$/u, "");
-  const detected = inspection.detected ?? [];
-  const detectedNames = detected.map(({ label }) => label);
+  const detected = detectedFormatNames(inspection);
   if (inspection.status === "choose") {
-    return detectedNames.length ? `Detected ${detectedNames.join(" and ")}` : "No recognised transcript format";
+    return detected ? `Detected ${detected}` : "No recognised transcript format";
   }
-  const skipped = inspection.skipped ? ` · ${numbers.format(inspection.skipped)} skipped` : "";
-  const changed = inspection.formatOverride && detectedNames.length
-    && (detected.length > 1 || detected[0].value !== inspection.format);
-  const format = inspection.formatOverride ? `Read as ${inspection.label}` : `Detected ${inspection.label}`;
-  const original = changed ? ` · Detected ${detectedNames.join(" and ")}` : "";
-  const included = inspection.format === "text"
-    ? inspection.kept ? "All text included" : "No usable text"
-    : inspection.format === "prepared"
-      ? count(inspection.kept, "text entry", "text entries")
-      : count(inspection.kept, "user message");
-  return showFormat ? `${format}${original} · ${included}${skipped}` : `${included}${skipped}`;
+  const format = formatName(inspection.format, inspection.label);
+  const prefix = inspection.formatOverride ? "Read as" : "Detected";
+  const original = changedFormat(inspection) ? ` · Detected ${detected}` : "";
+  return `${prefix} ${format}${original} · ${fileSearchScope(inspection)}`;
 }
 
 function closeFileStatusTips(except) {
@@ -363,13 +381,33 @@ function renderUploadRow(upload, index) {
   overview.append(fileName, fileStatusHelp(inspection, tooltipId));
 
   const format = element("div", "file-reading");
+  const scope = element("div", "file-scope");
+  const interpreted = inspection.status === "ready";
   const canChoose = inspection.options?.length
-    && (inspection.status !== "ready" || inspection.options.length > 1 || inspection.formatOverride);
-  const showFormat = !canChoose || inspection.status !== "ready" || Boolean(inspection.formatOverride);
-  const detail = element("p", inspection.status === "error" ? "file-detail file-error" : "file-detail", fileDetail(inspection, showFormat));
+    && (!interpreted || inspection.options.length > 1 || inspection.formatOverride);
+  const detail = element(
+    "p",
+    inspection.status === "error" ? "file-detail file-error" : "file-detail",
+    interpreted ? fileSearchScope(inspection) : fileDetail(inspection),
+  );
   detail.id = `file-detail-${index}`;
-  format.append(detail);
-  if (canChoose) format.append(formatPicker(upload, `${detail.id} ${tooltipId}`));
+  if (interpreted) {
+    const formatLabel = inspection.formatOverride ? "Reading as" : "Detected format";
+    format.append(element("p", "file-field-label", formatLabel));
+    scope.append(element("p", "file-field-label", inspection.kept ? "Included in search" : "Excluded from search"));
+  } else if (canChoose) {
+    format.append(element("p", "file-field-label", "Choose how to read"));
+    scope.append(element("p", "file-field-label", "Excluded from search"));
+  }
+  if (canChoose) {
+    format.append(formatPicker(upload, `${detail.id} ${tooltipId}`));
+  } else if (interpreted) {
+    format.append(element("p", "file-selected-format", formatName(inspection.format, inspection.label)));
+  }
+  if (changedFormat(inspection)) {
+    format.append(element("p", "file-detail", `Detected ${detectedFormatNames(inspection)}`));
+  }
+  if (inspection.status !== "checking") scope.append(detail);
   if (inspection.retry) {
     const retry = element("button", "file-button retry-file", "Retry");
     retry.type = "button";
@@ -397,7 +435,7 @@ function renderUploadRow(upload, index) {
       ? null : includedFilesToggle;
     (next ?? includedSummary ?? fileList.querySelector(".file-remove") ?? chooseFiles).focus();
   });
-  row.append(overview, format, remove);
+  row.append(overview, format, scope, remove);
   return row;
 }
 
@@ -634,25 +672,17 @@ files.addEventListener("change", () => {
   void addFiles(selection);
 });
 
-function setFileHelp(open) {
-  fileHelpContent.hidden = !open;
-  fileHelpToggle.setAttribute("aria-expanded", String(open));
+function setDisclosure(toggle, panel, open) {
+  panel.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
 }
 
-fileHelpToggle.addEventListener("click", () => setFileHelp(fileHelpContent.hidden));
-document.addEventListener("click", (event) => {
-  if (!fileHelpContent.hidden
-    && !fileHelpToggle.contains(event.target)
-    && !fileHelpContent.contains(event.target)) {
-    setFileHelp(false);
-  }
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !fileHelpContent.hidden) {
-    setFileHelp(false);
-    fileHelpToggle.focus();
-  }
-});
+for (const [toggle, panel] of [[fileHelpToggle, fileHelpContent], [methodToggle, methodHelp]]) {
+  toggle.addEventListener("click", () => setDisclosure(toggle, panel, panel.hidden));
+  toggle.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !panel.hidden) setDisclosure(toggle, panel, false);
+  });
+}
 
 window.addEventListener("dragenter", (event) => {
   if (!hasFiles(event)) return;
@@ -960,9 +990,7 @@ function renderRunDetails(data, sources) {
   byId("run-phrase-count").textContent = numbers.format(result.phrases.length);
   byId("run-word-count").textContent = numbers.format(result.words.length);
   byId("run-idea-count").textContent = numbers.format(result.ideas.length);
-  byId("passage-comparisons").textContent = data.passages_compared
-    ? `${count(data.passages_compared, "passage pair")} compared`
-    : "No passage pairs to compare";
+  byId("passage-comparisons").textContent = numbers.format(data.passages_compared);
   runDetails.open = false;
 }
 
@@ -1037,7 +1065,8 @@ startOver.addEventListener("click", () => {
   byId("report-source-list").replaceChildren();
   byId("report-excluded-list").replaceChildren();
   runDetails.open = false;
-  setFileHelp(false);
+  setDisclosure(fileHelpToggle, fileHelpContent, false);
+  setDisclosure(methodToggle, methodHelp, false);
   clearFileDrag();
   showError();
   announce("Ready to start over.");
